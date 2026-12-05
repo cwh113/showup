@@ -8,13 +8,14 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('showup-') && k !== CACHE).map(k => caches.delete(k)))));
   self.clients.claim();
 });
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // never touch Oura calls
+  if (url.pathname.includes('/baseline/')) return; // the Baseline dashboard has its own worker
   if (e.request.mode === 'navigate') {
     // Network first so pushed updates show up; fall back to cache in a dead zone.
     e.respondWith(
