@@ -583,7 +583,7 @@ function buildWorkout(k, stage, mode, dayIdx) {
           const e = EX[id], hold = e.bw && (repUnit(e.reps) !== 'reps' || /holds/.test(e.reps || ''));
           steps.push({ type: 'sets', ex: id, sets: id === 'neck' ? 2 : (D.back && stage === 1 ? 2 : P.sets), reps: e.reps || P.reps, rest: id === 'neck' || hold ? 45 : P.rest });
         });
-        steps.push({ type: 'flow', title: 'Mobility & balance finisher', moves: FINISHER, secs: 45 });
+        steps.push({ type: 'flow', title: 'Mobility & balance finisher', moves: FINISHER, secs: 45, finisher: true });
         break;
       }
       case 'zone2':
@@ -1098,7 +1098,7 @@ const WKEY = 'showup_workout';
 function persistW() {
   try {
     if (!W) { localStorage.removeItem(WKEY); return; }
-    localStorage.setItem(WKEY, JSON.stringify({ k: W.k, di: W.di, stage: W.stage, mode: W.mode, i: W.i, setsDone: W.setsDone, timer: W.timer, completed: W.completed, checks: W.checks, log: W.log, timed: W.timed, startedAt: W.startedAt, curR: W.curR, restEndsAt: W.restEndsAt || 0, savedAt: Date.now() }));
+    localStorage.setItem(WKEY, JSON.stringify({ k: W.k, di: W.di, stage: W.stage, mode: W.mode, i: W.i, setsDone: W.setsDone, timer: W.timer, completed: W.completed, checks: W.checks, log: W.log, timed: W.timed, startedAt: W.startedAt, curR: W.curR, extras: W.extras || [], askedMore: !!W.askedMore, inMore: !!W.inMore, moreAt: W.moreAt, restEndsAt: W.restEndsAt || 0, savedAt: Date.now() }));
   } catch (e) {}
 }
 function resumeWorkout() {
@@ -1107,7 +1107,8 @@ function resumeWorkout() {
   const t = today();
   if (o.k !== t || Date.now() - o.savedAt > 4 * 3600e3) { localStorage.removeItem(WKEY); return false; }
   W = buildWorkout(t, o.stage, o.mode, o.di);
-  Object.assign(W, { i: Math.min(o.i, W.steps.length - 1), setsDone: o.setsDone || 0, timer: o.timer, completed: o.completed || 0, checks: o.checks || {}, log: o.log || {}, timed: o.timed || {}, startedAt: o.startedAt || Date.now(), curR: o.curR, restEndsAt: 0 });
+  (o.extras || []).forEach(x => W.steps.splice(x.at, 0, ...x.steps));
+  Object.assign(W, { extras: o.extras || [], askedMore: !!o.askedMore, inMore: !!o.inMore, moreAt: o.moreAt, i: Math.min(o.i, W.steps.length - 1), setsDone: o.setsDone || 0, timer: o.timer, completed: o.completed || 0, checks: o.checks || {}, log: o.log || {}, timed: o.timed || {}, startedAt: o.startedAt || Date.now(), curR: o.curR, restEndsAt: 0 });
   todayMode = o.mode;
   document.getElementById('ov-workout').classList.add('show');
   keepAwake();
@@ -1119,6 +1120,7 @@ function resumeWorkout() {
 function renderStep() {
   clearInterval(tick);
   persistW();
+  if (W.inMore) { renderMore(); return; }
   const x = W.steps[W.i], el = document.getElementById('w-inner');
   const prog = (W.i / W.steps.length) * 100;
   let body = '';
@@ -1187,6 +1189,62 @@ function renderStep() {
       <button class="btn go" onclick="nextStep()">${W.i === W.steps.length - 1 ? 'Finish' : 'Next'}</button>`;
   }
   el.innerHTML = `<div class="wtop"><button class="x" onclick="quitWorkout()">✕</button><div class="bar go"><i style="width:${prog}%"></i></div><div class="small muted">${W.minutes}′</div></div><div class="wbody">${body}</div>`;
+}
+/* "Feeling up for more?" — extra work after the prescribed session */
+const EXTRA_POOL = ['sideplank', 'farmer', 'deadhang', 'captain', 'facepull', 'backext', 'birddog', 'stepup', 'pullup'];
+function extraExercises(n) {
+  const used = new Set(W.steps.filter(x => x.type === 'sets').map(x => x.ex));
+  const fromDay = W.D.kind === 'strength' ? W.D.order : [];
+  return fromDay.concat(EXTRA_POOL).filter((id, i, a) => a.indexOf(id) === i && !used.has(id) && (W.mode !== 'travel' || EX[id].bw)).slice(0, n);
+}
+function setsStep(id, extra) {
+  const P = strengthRx(W.stage), e = EX[id], hold = e.bw && (repUnit(e.reps) !== 'reps' || /holds/.test(e.reps || ''));
+  return { type: 'sets', ex: id, sets: id === 'neck' ? 2 : Math.max(2, P.sets), reps: e.reps || P.reps, rest: id === 'neck' || hold ? 45 : P.rest, extra: true };
+}
+function moreOptions() {
+  const opts = [];
+  const next2 = extraExercises(2);
+  if ((W.D.kind === 'strength' || W.mode === 'travel') && next2.length) opts.push({ key: 'next', label: `+${next2.length} more from today's plan`, sub: next2.map(id => EX[id].name).join(' · '), mins: estMinutes(next2.map(id => setsStep(id))) });
+  const core = ['sideplank', 'birddog', 'farmer'].filter(id => !W.steps.some(x => x.ex === id) && (W.mode !== 'travel' || EX[id].bw));
+  if (core.length) opts.push({ key: 'core', label: '+ Back & core finisher', sub: core.map(id => EX[id].name).join(' · '), mins: estMinutes(core.map(id => setsStep(id))) });
+  if (W.D.kind !== 'strength') { const k = W.D.kind === 'zone2' ? 'Zone 2' : 'easy cardio'; opts.push({ key: 'cardio', label: `+10 min ${k}`, sub: W.D.kind === 'zone2' ? 'Same pace, keep the podcast going' : 'Rower, bike or treadmill at a talking pace', mins: 10 }); }
+  else opts.push({ key: 'z2', label: '+10 min Zone 2', sub: 'Incline walk or bike at a talking pace', mins: 10 });
+  if (W.mode !== 'planned') opts.unshift({ key: 'full', label: 'Do the rest of the planned session', sub: 'Everything you skipped from today\'s full plan', mins: Math.max(1, buildWorkout(W.k, W.stage, 'planned', W.di).minutes - W.minutes) });
+  return opts;
+}
+function renderMore() {
+  const el = document.getElementById('w-inner'), opts = moreOptions();
+  const elapsed = W.startedAt ? Math.max(1, Math.round((Date.now() - W.startedAt) / 60000)) : W.minutes;
+  el.innerHTML = `<div class="wtop"><button class="x" onclick="quitWorkout()">✕</button><div class="bar go"><i style="width:100%"></i></div><div class="small muted">${elapsed}′</div></div>
+    <div class="wbody">
+      <div class="eyebrow">Prescribed work done ✓</div>
+      <div class="exname">Feeling up for more?</div>
+      <div class="cue">Totally optional. Today already counts. Extra work earns +5 XP per exercise.</div>
+      ${opts.map(o => `<button class="checkbig" onclick="addMore('${o.key}')"><div class="box">+</div><div><b>${esc(o.label)}</b> <span class="muted small">· ~${o.mins} min</span><br><span class="small muted">${esc(o.sub)}</span></div></button>`).join('')}
+      <div class="spacer"></div>
+      <button class="btn go" onclick="noMore()">${W.moreAt < W.steps.length ? 'No thanks, cool down' : 'No thanks, finish'}</button>
+    </div>`;
+}
+function addMore(key) {
+  let add = [];
+  if (key === 'next') add = extraExercises(2).map(id => setsStep(id));
+  else if (key === 'core') add = ['sideplank', 'birddog', 'farmer'].filter(id => !W.steps.some(x => x.ex === id) && (W.mode !== 'travel' || EX[id].bw)).map(id => setsStep(id));
+  else if (key === 'cardio' || key === 'z2') add = [{ type: 'timer', title: key === 'z2' ? 'Bonus Zone 2' : 'Bonus cardio', minutes: 10, detail: 'Talking pace. Incline walk, bike or rower.', extra: true }];
+  else if (key === 'full') {
+    const full = buildWorkout(W.k, W.stage, 'planned', W.di).steps.filter(x => !x.finisher && x.title !== 'Warm-up');
+    add = full.filter(x => !(x.type === 'sets' && W.steps.some(y => y.ex === x.ex && y.type === 'sets'))).map(x => Object.assign({}, x, { extra: true }));
+  }
+  if (!add.length) { noMore(); return; }
+  W.steps.splice(W.moreAt, 0, ...add);
+  W.extras = (W.extras || []).concat([{ at: W.moreAt, steps: add }]);
+  W.inMore = false; W.askedMore = false; W.i = W.moreAt; W.setsDone = 0; W.timer = null; W.curR = null;
+  W.minutes += estMinutes(add);
+  beep(880, 80); toast('Added. Let\'s go 💪');
+  renderStep();
+}
+function noMore() {
+  W.inMore = false;
+  if (W.i >= W.steps.length) { persistW(); finishWorkout(); } else renderStep();
 }
 function buildPhases(x) {
   const P = [{ label: 'Warm-up', secs: x.warm * 60, sub: 'Easy pace', cls: 'ease' }];
@@ -1268,6 +1326,7 @@ function nextStep() {
   W.curR = null;
   W.completed++;
   W.i++; W.setsDone = 0; W.timer = null;
+  if (!W.askedMore && (W.i >= W.steps.length || W.steps[W.i].finisher)) { W.askedMore = true; W.inMore = true; W.moreAt = W.i; renderStep(); return; }
   if (W.i >= W.steps.length) { finishWorkout(); return; }
   renderStep();
 }
@@ -1313,16 +1372,17 @@ function finishWorkout(kind) {
   // what got logged
   const entries = [];
   if (W) W.steps.forEach((x, i) => {
-    if (x.type === 'sets' && W.log[x.ex] && W.log[x.ex].length && !entries.some(e => e.ex === x.ex)) entries.push({ ex: x.ex, name: EX[x.ex].name, unit: EX[x.ex].bw ? 'bodyweight' : (EX[x.ex].unit || 'lb'), target: `${x.sets} × ${x.reps}`, sets: W.log[x.ex] });
+    if (x.type === 'sets' && W.log[x.ex] && W.log[x.ex].length && !entries.some(e => e.ex === x.ex)) entries.push({ ex: x.ex, name: EX[x.ex].name, unit: EX[x.ex].bw ? 'bodyweight' : (EX[x.ex].unit || 'lb'), target: `${x.sets} × ${x.reps}`, sets: W.log[x.ex], extra: !!x.extra });
     else if (W.timed[i]) entries.push({ name: W.timed[i].name, min: W.timed[i].min });
   });
-  const setSteps = W ? W.steps.filter(x => x.type === 'sets') : [];
+  const setSteps = W ? W.steps.filter(x => x.type === 'sets' && !x.extra) : [];
+  const extraN = W ? W.steps.filter((x, i) => x.extra && (x.type === 'sets' ? (W.log[x.ex] || []).length : !!W.timed[i])).length : 0;
   const logged = setSteps.length > 0 && setSteps.every(x => (W.log[x.ex] || []).length >= x.sets);
   const minutes = W && W.startedAt ? Math.max(1, Math.round((Date.now() - W.startedAt) / 60000)) : null;
   const dayBonus = !prev && isDone(addDays(t, -1)) ? Math.min(25, (before.dayStreak + 1) * 5) : 0;
   const chest = 5 + Math.floor(Math.random() * 21);
   const freezeDrop = !prev && before.freezes < 2 && Math.random() < 1 / 12;
-  const xp = base * (comeback ? 2 : 1) + (early ? 10 : 0) + (full ? 10 : 0) + (logged ? 5 : 0) + dayBonus + chest;
+  const xp = base * (comeback ? 2 : 1) + (early ? 10 : 0) + (full ? 10 : 0) + (logged ? 5 : 0) + extraN * 5 + dayBonus + chest;
   const title = W ? W.D.title : DAYS[dayFor(t)].title;
   if (prev) { // second workout today: add to the same day
     prev.xp += xp; prev.minutes = (prev.minutes || 0) + (minutes || 0);
@@ -1338,7 +1398,7 @@ function finishWorkout(kind) {
   document.getElementById('ov-workout').classList.remove('show');
   W = null;
   const after = stats(t);
-  showFinish({ base, comeback, early, full, logged, dayBonus, chest, freezeDrop, after, before, weekJustHit: !before.weekHit && after.weekHit });
+  showFinish({ base, comeback, early, full, logged, extraN, dayBonus, chest, freezeDrop, after, before, weekJustHit: !before.weekHit && after.weekHit });
 }
 function showFinish(r) {
   const el = document.getElementById('f-inner');
@@ -1369,6 +1429,7 @@ function feel(v) {
       ${r.early ? '<div><span>Quest: early bird</span><b>+10</b></div>' : ''}
       ${r.full ? '<div><span>Quest: planned session</span><b>+10</b></div>' : ''}
       ${r.logged ? '<div><span>Quest: every set logged</span><b>+5</b></div>' : ''}
+      ${r.extraN ? `<div><span>Extra work (${r.extraN})</span><b>+${r.extraN * 5}</b></div>` : ''}
       ${r.dayBonus ? `<div><span>Days in a row bonus</span><b>+${r.dayBonus}</b></div>` : ''}
       <div><span>Quest: check-in</span><b>+5</b></div>
     </div>
