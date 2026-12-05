@@ -5,9 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default" id="sbar">
+<meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-title" content="Baseline">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<script>if(matchMedia('(prefers-color-scheme: dark)').matches)document.getElementById('sbar').setAttribute('content','black-translucent');</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
@@ -20,8 +23,18 @@
   --train:#5fd38d; --trainSoft:rgba(95,211,141,.14);
   --fuel:#f3b94a; --fuelSoft:rgba(243,185,74,.14);
   --heart:#b79cff; --water:#5cc8f0; --alert:#ff6b5e; --alertSoft:rgba(255,107,94,.14);
+  --alertText:#ffc9c4; --nav:rgba(0,0,0,.82);
   --safe-top:env(safe-area-inset-top,0px); --safe-bottom:env(safe-area-inset-bottom,0px);
 }
+@media (prefers-color-scheme: light){:root{
+  --bg:#fff; --card:#f6f6f8; --card2:#ededf0; --card3:#e2e2e6; --line:#e8e8ec; --line2:#d4d4da;
+  --t1:#0b0b0d; --t2:#55555b; --t3:#86868c; --t4:#b5b5bb;
+  --rhythm:#2f6be8; --rhythmSoft:rgba(47,107,232,.1);
+  --train:#14965a; --trainSoft:rgba(20,150,90,.1);
+  --fuel:#cf8500; --fuelSoft:rgba(207,133,0,.1);
+  --heart:#7a4fe0; --water:#0a95c9; --alert:#d93a2b; --alertSoft:rgba(217,58,43,.1);
+  --alertText:#a3271b; --nav:rgba(255,255,255,.86);
+}}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -60,7 +73,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.01em}
 .nudge .bar{width:3px;align-self:stretch;border-radius:2px;background:var(--t1)}
 .banner{padding:12px 14px;border-radius:14px;font-size:13.5px;margin-bottom:12px;background:var(--card2);color:var(--t2)}
 .banner b{color:var(--t1)}
-.banner.alert{background:var(--alertSoft);color:#ffc9c4}
+.banner.alert{background:var(--alertSoft);color:var(--alertText)}
 
 /* checklist */
 .check{display:flex;align-items:center;gap:12px;padding:11px 2px;border-top:1px solid var(--line);width:100%;text-align:left}
@@ -68,7 +81,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.01em}
 .box{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--t4);flex:none;display:flex;align-items:center;justify-content:center;transition:all .2s}
 .check.on .box{background:var(--t1);border-color:var(--t1)}
 .check.on .box svg{opacity:1}
-.box svg{opacity:0;width:12px;height:12px}
+.box svg{opacity:0;width:12px;height:12px;color:var(--bg)}
 .check .lbl{flex:1}
 .check.on .lbl{color:var(--t3)}
 .check .tag{font-size:11px;color:var(--t3);letter-spacing:.04em}
@@ -84,7 +97,7 @@ h2{font-size:17px;font-weight:600;letter-spacing:-.01em}
 .sbtn{padding:9px 13px;border-radius:999px;background:var(--card3);font-size:13.5px;font-weight:600}
 .sbtn:active{transform:scale(.96)}
 .sbtn.ghost{background:transparent;border:1px solid var(--line2);color:var(--t2)}
-.sbtn.solid{background:var(--t1);color:#000}
+.sbtn.solid{background:var(--t1);color:var(--bg)}
 
 /* stats */
 .stat .eyebrow{margin-bottom:6px}
@@ -109,7 +122,7 @@ svg.chart{width:100%;height:auto;display:block;overflow:visible}
 .phase{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .phase:first-of-type{border-top:0}
 .phase .pn{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--t4);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none;color:var(--t3)}
-.phase.now .pn{background:var(--t1);border-color:var(--t1);color:#000}
+.phase.now .pn{background:var(--t1);border-color:var(--t1);color:var(--bg)}
 .phase.done .pn{border-color:var(--t2);color:var(--t2)}
 .phase ul{margin:6px 0 0 16px;color:var(--t2);font-size:13.5px}
 .phase li{margin:2px 0}
@@ -135,11 +148,11 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--ca
 .src .st{width:8px;height:8px;border-radius:50%;flex:none}
 
 /* nav */
-nav{position:fixed;left:0;right:0;bottom:0;background:rgba(0,0,0,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--line);padding:8px 8px calc(var(--safe-bottom) + 6px);display:flex;justify-content:space-around;z-index:10}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--nav);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--line);padding:8px 8px calc(var(--safe-bottom) + 6px);display:flex;justify-content:space-around;z-index:10}
 nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:var(--t3);padding:4px 14px;letter-spacing:.02em}
 nav button.on{color:var(--t1)}
 nav svg{width:24px;height:24px}
-.toast{position:fixed;left:50%;bottom:calc(var(--safe-bottom) + 86px);transform:translateX(-50%) translateY(20px);background:var(--t1);color:#000;padding:10px 16px;border-radius:999px;font-size:13.5px;font-weight:600;opacity:0;transition:all .25s;pointer-events:none;z-index:20;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:calc(var(--safe-bottom) + 86px);transform:translateX(-50%) translateY(20px);background:var(--t1);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:13.5px;font-weight:600;opacity:0;transition:all .25s;pointer-events:none;z-index:20;white-space:nowrap}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .empty{text-align:center;padding:26px 10px;color:var(--t3);font-size:13.5px}
 .spin{display:inline-block;animation:sp 1s linear infinite}
@@ -172,7 +185,7 @@ const dkey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate()
 const today = () => dkey(new Date());
 const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (k, n) => { const d = parseKey(k); d.setDate(d.getDate() + n); return dkey(d); };
-const weekStart = k => addDays(k, -((parseKey(k).getDay() + 6) % 7)); // Monday
+const weekStart = k => addDays(k, -parseKey(k).getDay()); // Sunday, to match Show Up's Sun–Sat weeks
 const daysBetween = (a, b) => Math.round((parseKey(b) - parseKey(a)) / 864e5);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const avg = a => { const x = a.filter(v => v != null && isFinite(v)); return x.length ? x.reduce((s, v) => s + v, 0) / x.length : null; };
@@ -398,11 +411,21 @@ function autoCheck(id, k = today()) {
 }
 const isChecked = (item, k = today()) => { const a = item.auto ? autoCheck(item.auto, k) : null; return a === true || !!dayLog(k).checks[item.id]; };
 
+/* ─────────── theme ─────────── */
+// SVG charts take plain colors, so read the current light/dark CSS variables before each render.
+let C = {};
+function readPalette() {
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  C = { bg: v('--bg'), t1: v('--t1'), t2: v('--t2'), t3: v('--t3'), track: v('--card3'), grid: v('--line'), card2: v('--card2'),
+    rhythm: v('--rhythm'), train: v('--train'), heart: v('--heart') };
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render());
+
 /* ─────────── UI atoms ─────────── */
-const ICON_CHECK = '<svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_CHECK = '<svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function ring(pct, color, val, label) {
   const sz = 96, sw = 8, r = (sz - sw) / 2, c = 2 * Math.PI * r, p = pct == null ? 0 : clamp(pct, 0, 100) / 100;
-  return `<div class="ringbox"><div class="ringwrap"><svg viewBox="0 0 ${sz} ${sz}"><circle cx="48" cy="48" r="${r}" fill="none" stroke="#1e1e21" stroke-width="${sw}"/>
+  return `<div class="ringbox"><div class="ringwrap"><svg viewBox="0 0 ${sz} ${sz}"><circle cx="48" cy="48" r="${r}" fill="none" stroke="${C.track}" stroke-width="${sw}"/>
   <circle class="ring-arc" cx="48" cy="48" r="${r}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}"/></svg>
   <div class="ringval num">${val == null ? '<span class="dim">–</span>' : val}</div></div><div class="ringlabel" style="color:${color}">${label}</div></div>`;
 }
@@ -410,19 +433,19 @@ function phaseNow(k = today()) { return (cfg().phases || []).find(p => k >= p.st
 function travelNow(k = today()) { return (cfg().travel || []).find(t => k >= t.from && k <= t.to) || null; }
 
 /* line chart: series [{pts:[[x,y]], color, w, dots, dash}], x = day index */
-function lineChart({ series, x0, x1, y0, y1, h = 150, target, targetColor = '#f5f5f7', xTicks = [], yFmt = v => v, yTicks }) {
+function lineChart({ series, x0, x1, y0, y1, h = 150, target, targetColor = C.t1, xTicks = [], yFmt = v => v, yTicks }) {
   const W = 340, P = { l: 30, r: 6, t: 8, b: 20 }, iw = W - P.l - P.r, ih = h - P.t - P.b;
   const X = x => P.l + (x - x0) / Math.max(1e-9, x1 - x0) * iw, Y = y => P.t + (1 - (y - y0) / Math.max(1e-9, y1 - y0)) * ih;
   yTicks = yTicks || [y0, (y0 + y1) / 2, y1];
   let s = `<svg class="chart" viewBox="0 0 ${W} ${h}">`;
-  yTicks.forEach(v => { s += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1e1e21"/><text x="${P.l - 6}" y="${Y(v) + 3.5}" fill="#6e6e73" font-size="10" text-anchor="end">${yFmt(v)}</text>`; });
-  xTicks.forEach(([x, l]) => { s += `<text x="${X(x)}" y="${h - 4}" fill="#6e6e73" font-size="10" text-anchor="middle">${l}</text>`; });
+  yTicks.forEach(v => { s += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${C.track}"/><text x="${P.l - 6}" y="${Y(v) + 3.5}" fill="${C.t3}" font-size="10" text-anchor="end">${yFmt(v)}</text>`; });
+  xTicks.forEach(([x, l]) => { s += `<text x="${X(x)}" y="${h - 4}" fill="${C.t3}" font-size="10" text-anchor="middle">${l}</text>`; });
   if (target != null) s += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(target)}" y2="${Y(target)}" stroke="${targetColor}" stroke-opacity=".55" stroke-dasharray="3 4"/><text x="${W - P.r}" y="${Y(target) - 4}" fill="${targetColor}" fill-opacity=".8" font-size="10" text-anchor="end">goal ${yFmt(target)}</text>`;
   series.forEach(se => {
     const pts = se.pts.filter(p => p[1] != null && isFinite(p[1]));
     if (se.dots) pts.forEach(p => { s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${se.r || 2}" fill="${se.color}" fill-opacity="${se.op || .4}"/>`; });
     if (se.line !== false && pts.length > 1) s += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="${se.color}" stroke-width="${se.w || 2}" stroke-linejoin="round" stroke-linecap="round" ${se.dash ? `stroke-dasharray="${se.dash}"` : ''}/>`;
-    if (se.end && pts.length) { const p = pts[pts.length - 1]; s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${se.color}" stroke="#000" stroke-width="2"/>`; }
+    if (se.end && pts.length) { const p = pts[pts.length - 1]; s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${se.color}" stroke="${C.bg}" stroke-width="2"/>`; }
   });
   return s + '</svg>';
 }
@@ -509,7 +532,7 @@ function renderToday() {
 }
 function miniRing(p, color) {
   const r = 24, c = 2 * Math.PI * r; p = clamp(p || 0, 0, 1);
-  return `<svg viewBox="0 0 56 56" style="transform:rotate(-90deg)"><circle cx="28" cy="28" r="${r}" fill="none" stroke="#1e1e21" stroke-width="6"/><circle class="ring-arc" cx="28" cy="28" r="${r}" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}"/></svg>`;
+  return `<svg viewBox="0 0 56 56" style="transform:rotate(-90deg)"><circle cx="28" cy="28" r="${r}" fill="none" stroke="${C.track}" stroke-width="6"/><circle class="ring-arc" cx="28" cy="28" r="${r}" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}"/></svg>`;
 }
 function goalBar(w) {
   const sd = (S.seed && S.seed.startWeight) || null, goal = T().weight; if (w == null || !sd) return '';
@@ -542,16 +565,16 @@ function renderTrends(focus) {
     for (let i = 0; i < 90; i++) { const dk = addDays(start, i), b = S.body[dk]; if (b && b[fld] != null) pts.push([i, b[fld]]); const a = bodyAvg(fld, dk, 7); if (a != null && b) avgPts.push([i, a]); }
     if (pts.length) {
       const [lo, hi] = niceRange([...pts.map(p => p[1]), F[2]], .1, fld === 'bf' ? 2 : 4);
-      h += lineChart({ series: [{ pts, color: '#f5f5f7', dots: true, line: false, op: .35 }, { pts: avgPts, color: '#f5f5f7', w: 2.2, end: true }], x0: 0, x1: 89, y0: lo, y1: hi, target: F[2],
+      h += lineChart({ series: [{ pts, color: C.t1, dots: true, line: false, op: .35 }, { pts: avgPts, color: C.t1, w: 2.2, end: true }], x0: 0, x1: 89, y0: lo, y1: hi, target: F[2],
         xTicks: [[0, niceDay(start)], [45, niceDay(addDays(start, 45))], [89, 'Today']], yFmt: v => (+v).toFixed(0) });
-      h += `<div class="legend"><span><i style="background:#f5f5f7;height:6px;width:6px;border-radius:3px;opacity:.4"></i>Daily</span><span><i style="background:#f5f5f7"></i>7-day avg</span></div>`;
+      h += `<div class="legend"><span><i style="background:var(--t1);height:6px;width:6px;border-radius:3px;opacity:.4"></i>Daily</span><span><i style="background:var(--t1)"></i>7-day avg</span></div>`;
     } else h += `<div class="empty">No Apple Health readings yet. Set up the Health Sync shortcut in Settings.</div>`;
   } else {
     const months = monthlyBody(fld);
     if (months.length > 1) {
       const [lo, hi] = niceRange([...months.map(m => m[1]), F[2]], .12, fld === 'bf' ? 2 : 4);
       const idx = months.map((m, i) => [i, m[1]]);
-      h += lineChart({ series: [{ pts: idx, color: '#f5f5f7', w: 2.2, dots: true, op: 1, r: 2.5, end: true }], x0: 0, x1: months.length - 1, y0: lo, y1: hi, target: F[2],
+      h += lineChart({ series: [{ pts: idx, color: C.t1, w: 2.2, dots: true, op: 1, r: 2.5, end: true }], x0: 0, x1: months.length - 1, y0: lo, y1: hi, target: F[2],
         xTicks: [[0, monthLabel(months[0][0])], [months.length - 1, monthLabel(months[months.length - 1][0])]], yFmt: v => (+v).toFixed(0) });
     } else h += `<div class="empty">Not enough history yet.</div>`;
   }
@@ -582,9 +605,9 @@ function renderTrends(focus) {
     const [hl, hh] = niceRange(hp.map(p => p[1]), .2, 10), [rl, rh] = niceRange(rp.map(p => p[1]), .2, 6);
     h += `<div class="card"><div class="cardhead"><h2>Heart</h2><span class="tiny dim">60 nights</span></div>
       <div class="between"><div class="eyebrow" style="color:var(--heart)">HRV</div><div class="small num">${fmt(avg(n60.slice(-7).map(n => n.hrv)), 0)} ms <span class="dim">7d · ${fmt(avg(n60.map(n => n.hrv)), 0)} 60d</span></div></div>
-      ${lineChart({ series: [{ pts: hp, color: '#b79cff', w: 1.8 }], x0: 0, x1: base, y0: hl, y1: hh, h: 90, yFmt: v => (+v).toFixed(0) })}
+      ${lineChart({ series: [{ pts: hp, color: C.heart, w: 1.8 }], x0: 0, x1: base, y0: hl, y1: hh, h: 90, yFmt: v => (+v).toFixed(0) })}
       <div class="between" style="margin-top:10px"><div class="eyebrow">Lowest HR</div><div class="small num">${fmt(avg(n60.slice(-7).map(n => n.rhr)), 0)} bpm <span class="dim">7d · ${fmt(avg(n60.map(n => n.rhr)), 0)} 60d</span></div></div>
-      ${lineChart({ series: [{ pts: rp, color: '#f5f5f7', w: 1.8 }], x0: 0, x1: base, y0: rl, y1: rh, h: 90, yFmt: v => (+v).toFixed(0) })}</div>`;
+      ${lineChart({ series: [{ pts: rp, color: C.t1, w: 1.8 }], x0: 0, x1: base, y0: rl, y1: rh, h: 90, yFmt: v => (+v).toFixed(0) })}</div>`;
   }
 
   // Habit heat map
@@ -611,29 +634,29 @@ function sleepChart(nights) {
   const y0 = nightMin(hm('19:30')), y1 = nightMin(hm('09:00')), Y = v => P.t + (clamp(v, y0, y1) - y0) / (y1 - y0) * ih;
   const n = 30, bw = iw / n, start = addDays(today(), -29);
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}">`;
-  ['20:00', '22:00', '00:00', '02:00', '04:00', '06:00', '08:00'].forEach(c => { const y = Y(nightMin(hm(c))); s += `<line x1="${P.l}" x2="${W - P.r}" y1="${y}" y2="${y}" stroke="#1a1a1d"/><text x="${P.l - 6}" y="${y + 3.5}" fill="#6e6e73" font-size="10" text-anchor="end">${shortClock(nightMin(hm(c)))}</text>`; });
+  ['20:00', '22:00', '00:00', '02:00', '04:00', '06:00', '08:00'].forEach(c => { const y = Y(nightMin(hm(c))); s += `<line x1="${P.l}" x2="${W - P.r}" y1="${y}" y2="${y}" stroke="${C.grid}"/><text x="${P.l - 6}" y="${y + 3.5}" fill="${C.t3}" font-size="10" text-anchor="end">${shortClock(nightMin(hm(c)))}</text>`; });
   const onT = nightMin(hm(t.onset)), wkT = nightMin(hm(t.wake));
-  s += `<rect x="${P.l}" y="${Y(onT)}" width="${iw}" height="${Y(wkT) - Y(onT)}" fill="#7fa8ff" fill-opacity=".06"/>`;
-  [onT, wkT].forEach(v => { s += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#7fa8ff" stroke-opacity=".6" stroke-dasharray="3 4"/>`; });
+  s += `<rect x="${P.l}" y="${Y(onT)}" width="${iw}" height="${Y(wkT) - Y(onT)}" fill="${C.rhythm}" fill-opacity=".06"/>`;
+  [onT, wkT].forEach(v => { s += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${C.rhythm}" stroke-opacity=".6" stroke-dasharray="3 4"/>`; });
   nights.forEach(nt => {
     const i = daysBetween(start, nt.day); if (i < 0 || i >= n) return;
     const x = P.l + i * bw + bw * .2, w = bw * .6, good = nt.onset <= onT + 30 && nt.wake <= wkT + (t.wakeGrace || 30);
-    s += `<rect x="${x}" y="${Y(nt.onset)}" width="${w}" height="${Math.max(2, Y(nt.wake) - Y(nt.onset))}" rx="${Math.min(3, w / 2)}" fill="${good ? '#7fa8ff' : '#f5f5f7'}" fill-opacity="${good ? .95 : .5}"/>`;
+    s += `<rect x="${x}" y="${Y(nt.onset)}" width="${w}" height="${Math.max(2, Y(nt.wake) - Y(nt.onset))}" rx="${Math.min(3, w / 2)}" fill="${good ? C.rhythm : C.t1}" fill-opacity="${good ? .95 : .5}"/>`;
   });
-  [[0, niceDay(start)], [15, niceDay(addDays(start, 15))], [29, 'Last night']].forEach(([i, l]) => { s += `<text x="${P.l + i * bw + bw / 2}" y="${H - 3}" fill="#6e6e73" font-size="10" text-anchor="${i === 29 ? 'end' : i === 0 ? 'start' : 'middle'}">${l}</text>`; });
-  return s + `</svg><div class="legend"><span><i style="background:#7fa8ff"></i>On target</span><span><i style="background:#f5f5f7;opacity:.5"></i>Off target</span><span><i style="background:#7fa8ff;opacity:.5"></i>Target window</span></div>`;
+  [[0, niceDay(start)], [15, niceDay(addDays(start, 15))], [29, 'Last night']].forEach(([i, l]) => { s += `<text x="${P.l + i * bw + bw / 2}" y="${H - 3}" fill="${C.t3}" font-size="10" text-anchor="${i === 29 ? 'end' : i === 0 ? 'start' : 'middle'}">${l}</text>`; });
+  return s + `</svg><div class="legend"><span><i style="background:var(--rhythm)"></i>On target</span><span><i style="background:var(--t1);opacity:.5"></i>Off target</span><span><i style="background:var(--rhythm);opacity:.5"></i>Target window</span></div>`;
 }
 function barChart(weeks, target) {
   const W = 340, H = 120, P = { l: 18, r: 6, t: 10, b: 18 }, iw = W - P.l - P.r, ih = H - P.t - P.b, mx = Math.max(7, ...weeks.map(w => w[1]));
   const bw = iw / weeks.length, Y = v => P.t + (1 - v / mx) * ih;
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}">`;
-  s += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(target)}" y2="${Y(target)}" stroke="#5fd38d" stroke-opacity=".6" stroke-dasharray="3 4"/><text x="${P.l - 5}" y="${Y(target) + 3.5}" fill="#5fd38d" font-size="10" text-anchor="end">${target}</text>`;
+  s += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(target)}" y2="${Y(target)}" stroke="${C.train}" stroke-opacity=".6" stroke-dasharray="3 4"/><text x="${P.l - 5}" y="${Y(target) + 3.5}" fill="${C.train}" font-size="10" text-anchor="end">${target}</text>`;
   weeks.forEach(([ws, v], i) => {
     const x = P.l + i * bw + bw * .22, w = bw * .56, cur = i === weeks.length - 1;
-    s += `<rect x="${x}" y="${P.t}" width="${w}" height="${ih}" rx="5" fill="#161618"/>`;
-    if (v) s += `<rect x="${x}" y="${Y(v)}" width="${w}" height="${ih - (Y(v) - P.t)}" rx="5" fill="${v >= target ? '#5fd38d' : '#f5f5f7'}" fill-opacity="${cur ? 1 : v >= target ? .85 : .45}"/>`;
-    if (v) s += `<text x="${x + w / 2}" y="${Y(v) - 4}" fill="#a1a1a6" font-size="10" text-anchor="middle">${v}</text>`;
-    if (i % 3 === 0 || cur) s += `<text x="${x + w / 2}" y="${H - 3}" fill="#6e6e73" font-size="10" text-anchor="middle">${cur ? 'This wk' : niceDay(ws)}</text>`;
+    s += `<rect x="${x}" y="${P.t}" width="${w}" height="${ih}" rx="5" fill="${C.card2}"/>`;
+    if (v) s += `<rect x="${x}" y="${Y(v)}" width="${w}" height="${ih - (Y(v) - P.t)}" rx="5" fill="${v >= target ? C.train : C.t1}" fill-opacity="${cur ? 1 : v >= target ? .85 : .45}"/>`;
+    if (v) s += `<text x="${x + w / 2}" y="${Y(v) - 4}" fill="${C.t2}" font-size="10" text-anchor="middle">${v}</text>`;
+    if (i % 3 === 0 || cur) s += `<text x="${x + w / 2}" y="${H - 3}" fill="${C.t3}" font-size="10" text-anchor="middle">${cur ? 'This wk' : niceDay(ws)}</text>`;
   });
   return s + '</svg>';
 }
@@ -645,7 +668,7 @@ function renderPlan() {
   if (!S.cfg) h += `<div class="banner">Your plan, errands and labs load from your private repo. Connect GitHub in Settings.</div>`;
 
   // Weekly review
-  const isSun = parseKey(k).getDay() === 0, wsRev = isSun ? weekStart(k) : addDays(weekStart(k), -7), weEnd = addDays(wsRev, 6);
+  const isSun = parseKey(k).getDay() === 0, wsRev = addDays(weekStart(k), -7), weEnd = addDays(wsRev, 6); // last full Sun–Sat week
   h += weeklyReview(wsRev, weEnd, isSun);
 
   // Phases
@@ -695,7 +718,7 @@ function weeklyReview(ws, we, isSun) {
   const t = T(), id = 'w' + ws, R = S.reviews[id] || {}, nn = (recentNights(60) || []).filter(n => n.day >= ws && n.day <= we);
   const w7 = bodyAvg('w', we, 7), bf7 = bodyAvg('bf', we, 7), wPrev = bodyAvg('w', addDays(we, -28), 7), bfPrev = bodyAvg('bf', addDays(we, -28), 7);
   let stackN = 0, lunchN = 0;
-  for (let i = 0; i < 7; i++) { const d = dayLog(addDays(ws, i)); if (d.checks.stack) stackN++; if (i < 5 && d.checks.lunch) lunchN++; }
+  for (let i = 0; i < 7; i++) { const d = dayLog(addDays(ws, i)); if (d.checks.stack) stackN++; if (i >= 1 && i <= 5 && d.checks.lunch) lunchN++; }
   const sess = sessionsInWeek(ws), rd = oura() && oura().readiness ? avg(Object.entries(oura().readiness).filter(([d]) => d >= ws && d <= we).map(e => e[1])) : null;
   const line = (n, lbl, val, sub, ok) => `<div class="src"><span class="dim num" style="width:16px">${n}</span><div style="flex:1">${lbl}${sub ? `<div class="tiny dim">${sub}</div>` : ''}</div><b class="num" style="color:${ok == null ? 'var(--t1)' : ok ? 'var(--train)' : 'var(--fuel)'}">${val}</b></div>`;
   let h = `<div class="card"><div class="cardhead"><h2>${isSun ? 'Sunday review' : 'Last week'}</h2><span class="tiny dim">${niceDay(ws)} – ${niceDay(we)}</span></div>`;
@@ -793,6 +816,7 @@ const TABS = [
 ];
 function go(t, f) { tab = t; focusId = f || null; render(); if (!f) window.scrollTo(0, 0); }
 function render() {
+  readPalette();
   $('#nav').innerHTML = TABS.map(([id, l, ic]) => `<button class="${tab === id ? 'on' : ''}" onclick="go('${id}')"><svg viewBox="0 0 24 24">${ic}</svg>${l}</button>`).join('');
   const sy = window.scrollY;
   if (tab === 'today') renderToday(); else if (tab === 'trends') renderTrends(focusId); else if (tab === 'plan') renderPlan(); else renderSettings();
