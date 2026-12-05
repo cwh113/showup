@@ -183,6 +183,12 @@ code{background:var(--paper2);padding:2px 5px;border-radius:5px;font-size:12.5px
 .checkbig .box{width:28px;height:28px;border-radius:9px;border:2px solid var(--rule2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px}
 .checkbig.on .box{background:var(--go);border-color:var(--go);color:#fff}
 
+.how{background:#fffdf8;border:1px solid var(--rule);border-radius:14px;padding:10px 14px;margin:2px 0 4px;border-top:1px solid var(--rule)}
+.how summary{font-family:'Inconsolata',monospace;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.how ol{margin:8px 0 4px 18px;font-size:14.5px;color:var(--ink2)}
+.how ol li{margin:4px 0}
+.backcue{font-size:13.5px;background:var(--goSoft);color:#17462a;border-radius:10px;padding:8px 10px;margin:8px 0 4px}
+.wt+.wt{margin-top:6px}
 /* finish */
 .center{text-align:center}
 .feel{display:flex;gap:10px;margin-top:18px}
@@ -200,7 +206,7 @@ code{background:var(--paper2);padding:2px 5px;border-radius:5px;font-size:12.5px
 
 .sheet{position:fixed;inset:0;background:rgba(26,23,20,.45);z-index:70;display:none;align-items:flex-end;justify-content:center}
 .sheet.show{display:flex}
-.sheet .panel{background:var(--paper);border-radius:22px 22px 0 0;padding:20px 18px calc(var(--safe-bottom) + 18px);width:100%;max-width:560px}
+.sheet .panel{background:var(--paper);border-radius:22px 22px 0 0;padding:20px 18px calc(var(--safe-bottom) + 18px);width:100%;max-width:560px;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .sheet .panel h3{font-family:'Lora',serif;font-weight:500;font-size:19px;margin-bottom:6px}
 .sheet .panel .btn{margin-top:10px}
 
@@ -245,8 +251,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 /* ═══════════════════════ STATE ═══════════════════════ */
 const LS = 'showup_v1', OURA_TOKEN = 'showup_oura', OURA_CACHE = 'showup_oura_cache';
 const defaults = () => ({
-  startDate: null, goal: 7, history: {}, weights: {}, seenMilestones: [], modeOverride: {},
-  settings: { skiDate: '2027-02-17', travel: [{ from: '2026-12-24', to: '2027-01-03' }], ouraClientId: '', stage: 'auto' }
+  startDate: null, goal: 7, goalWeeks: 4, history: {}, weights: {}, seenMilestones: [], seenWeekMilestones: [], modeOverride: {}, dayOverride: {}, jointLog: {},
+  settings: { skiDate: '2027-02-17', travel: [{ from: '2026-12-24', to: '2027-01-03' }], ouraClientId: '', stage: 'auto', weeklyTarget: 3 }
 });
 let S = loadState();
 function loadState() {
@@ -356,6 +362,9 @@ function mergeRemote(R) {
     seenMilestones: [...new Set([...(S.seenMilestones || []), ...(R.seenMilestones || [])])],
     settings: Object.assign(d.settings, base.settings || {}, { ghRepo: S.settings.ghRepo || (R.settings || {}).ghRepo }),
     goal: Math.max(S.goal || 7, R.goal || 7),
+    goalWeeks: Math.max(S.goalWeeks || 4, R.goalWeeks || 4),
+    jointLog: Object.assign({}, R.jointLog || {}, S.jointLog || {}),
+    seenWeekMilestones: [...new Set([...(S.seenWeekMilestones || []), ...(R.seenWeekMilestones || [])])],
     savedAt: Math.max(S.savedAt || 0, R.savedAt || 0)
   });
   return Object.keys(S.history).filter(k => S.history[k].done).length > before;
@@ -364,179 +373,237 @@ function setGhToken(v) { localStorage.setItem(GH_TOKEN, v.trim()); syncReady = f
 function setGhRepo(v) { S.settings.ghRepo = v.trim(); syncReady = false; localStorage.removeItem(SYNC_STATUS); save(); pullSync(true); }
 function ago(t) { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
 
-/* ═══════════════════════ YOUR PLAN (from Google Calendar → Other Calendar) ═══════════════════════ */
+/* ═══════════════════════ YOUR PLAN (from Google Calendar → Other Calendar) ═══════════════════════
+   Mapped to the Rafter gym (Life Fitness): bench, squat rack, pull-up bar, TRX, back extension, captain's chair,
+   lat pulldown, seated row, leg press, chest press, dual cable, BOSU, boxes. No leg curl or leg extension.
+   Back & joint focus (family history of back pain / RA): trunk endurance (McGill Big 3), hinge, carries, hangs. */
 const DAYS = {
   0: { n: 1, title: 'Long Endurance', short: 'Zone 2', kind: 'zone2',
        cal: '>30 minutes Zone 2 cardio, ideally 60–75 minutes (work up to it).\nZone 2: breathing faster than normal, but just able to hold a conversation.\nAim for 180–200 minutes of Zone 2 per week.\nJogging, rowing, cycling, swimming, hiking. Add a weighted vest or backpack to progress.\nEmphasize nasal breathing when possible.' },
-  1: { n: 2, title: 'Legs', short: 'Legs', kind: 'strength', order: ['legpress', 'dbrdl', 'goblet', 'calfstand', 'calfseat'],
-       cal: '10-minute warmup + 50–60 minutes training. Alternate Schedule A & B monthly.\nQuads: leg extension / hack squats\nHamstrings: leg curls / glute-ham raises\nCalves: standing raises / seated raises\nSchedule A: ~4–8 reps, 3–4 sets, 2–4 min rest\nSchedule B: ~8–15 reps, 2–3 sets, ~90 s rest' },
-  2: { n: 3, title: 'Heat & Cold Recovery', short: 'Recover', kind: 'recovery',
-       cal: 'Sauna (20 minutes) + ice bath / cold shower (5 minutes), repeat 3–5×.' },
-  3: { n: 4, title: 'Torso & Neck', short: 'Torso', kind: 'strength', order: ['cablerow', 'inclinedb', 'dbpress', 'crossover', 'dbrow', 'lateral', 'reardelt', 'neck'],
+  1: { n: 2, title: 'Legs', short: 'Legs', kind: 'strength', order: ['legpress', 'dbrdl', 'stepup', 'backext', 'trxcurl', 'gobletsq', 'calfstand', 'farmer'], counts: [2, 5, 7, 8],
+       cal: '10-minute warmup + 50–60 minutes training. Alternate Schedule A & B monthly.\nQuads: leg extension / hack squats\nHamstrings: leg curls / glute-ham raises\nCalves: standing raises / seated raises\nSchedule A: ~4–8 reps, 3–4 sets, 2–4 min rest\nSchedule B: ~8–15 reps, 2–3 sets, ~90 s rest\n(Rafter has no leg curl or leg extension: TRX curls, back extensions, step-ups and goblet squats fill in.)' },
+  2: { n: 3, title: 'Back & Core', short: 'Back', kind: 'strength', order: ['birddog', 'curlup', 'sideplank', 'farmer', 'latpull', 'seatedrow', 'facepull', 'backext', 'deadhang'], counts: [4, 6, 9, 9], back: true,
+       cal: 'Calendar: Sauna (20 minutes) + ice bath / cold shower (5 minutes), repeat 3–5×.\nIn the app this is your Back & Core day (family history of back pain and arthritis): McGill Big 3, carries, pulls, hangs. Finish your shower cold; add the sauna when it fits.' },
+  3: { n: 4, title: 'Torso & Neck', short: 'Torso', kind: 'strength', order: ['latpull', 'inclinedb', 'seatedrow', 'pullup', 'dbpress', 'facepull', 'crossover', 'lateral', 'neck'], counts: [2, 5, 7, 9],
        cal: '10-minute warmup + 50–60 minutes training. Push/pull. Alternate Schedule A & B monthly.\nChest: incline press / cable crossover\nBack: chin-up or pull-up / seated row or dumbbell row\nShoulders: shoulder press / lateral raises, rear delt flies\nNeck exercises (reduces injury risk, helps posture)' },
   4: { n: 5, title: 'Cardiovascular', short: 'Cardio', kind: 'cardio',
        cal: '35 minutes of moderate-intensity cardio at 75–80% of max effort.\nRunning, rowing, cycling, jumping jacks, stair climb, jump rope — ideally outside.' },
-  5: { n: 6, title: 'Arms, Neck & Calves', short: 'Arms', kind: 'strength', order: ['inclinecurl', 'ohtri', 'bbcurl', 'benchdip', 'calfstand', 'tib', 'neck'],
+  5: { n: 6, title: 'Arms, Neck & Calves', short: 'Arms', kind: 'strength', order: ['inclinecurl', 'ohtri', 'captain', 'bbcurl', 'pushdown', 'calfstand', 'tib', 'neck'], counts: [2, 5, 7, 8],
        cal: '10-minute warmup + 50–60 minutes training. Alternate Schedule A & B.\nBiceps: incline curl / dumbbell curls\nTriceps: overhead extensions / dips\nCalves: standing / seated raises, tibialis raises\nNeck exercises' },
   6: { n: 7, title: 'HIIT', short: 'HIIT', kind: 'hiit',
        cal: '20–60 seconds all-out sprint + 10 seconds rest × 8–12 rounds.\nAssault bike, sprint intervals, rowing, ski machine. Pick something you can do with perfect form.' }
 };
 
-/* Exercises mapped to Rafter gym equipment. w = weight you last logged (lb). */
+/* Exercise library. w = starting weight (lb). old = logged before the 6-month break (start ~80% at stages 1–2).
+   unit: what the weight means. how = short steps. back = spine-safe cue. */
 const NECK_VIDEO = 'https://youtu.be/wjiZaCJ6tCA';
 const EX = {
-  legpress:   { name: 'Leg press', w: 125, setting: 'Setting 8', cue: 'Feet shoulder-width. Lower until knees hit about 90°, press without locking out.' },
-  dbrdl:      { name: 'Dumbbell Romanian deadlift', w: null, cue: 'Soft knees, push hips back, feel the hamstring stretch, stand tall. (Covers hamstrings since there\'s no leg-curl machine.)' },
-  goblet:     { name: 'Goblet squat', w: null, cue: 'Hold a kettlebell at your chest. Sit down between your heels, chest tall.' },
-  calfstand:  { name: 'Standing calf raise', w: 35, cue: 'Full stretch at the bottom, 1-second pause at the top.' },
-  calfseat:   { name: 'Seated calf raise', w: null, cue: 'Sit on a bench with a dumbbell on your knees. Slow and full range.' },
-  cablerow:   { name: 'Seated cable row', w: 120, cue: 'Chest tall, pull to your belly button, squeeze shoulder blades.' },
-  inclinedb:  { name: 'Incline dumbbell press', w: null, cue: 'Bench at ~30°. Lower slowly to a deep stretch. (Chest press machine works too; you logged 70 lb.)' },
-  dbpress:    { name: 'Dumbbell shoulder press', w: null, cue: 'Seated, back supported. Press up, don\'t flare the ribs.' },
-  crossover:  { name: 'Cable crossover', w: null, cue: 'Slight forward lean, hug a tree, squeeze at the middle.' },
-  dbrow:      { name: 'Single-arm dumbbell row', w: null, cue: 'Hand and knee on the bench. Pull the elbow to your hip.' },
-  lateral:    { name: 'Lateral raise', w: null, cue: 'Light. Raise to shoulder height, lead with the elbows.' },
-  reardelt:   { name: 'Rear-delt fly', w: null, cue: 'Bent over, light dumbbells, arms wide, squeeze the back of the shoulders.' },
-  neck:       { name: 'Neck training', w: null, reps: '15 each way', bw: true, cue: 'Light and slow: forward, back, side to side. Follow your video.', link: NECK_VIDEO },
-  inclinecurl:{ name: 'Incline dumbbell curl', w: 25, cue: 'Bench at 45°, arms hang straight down, curl without swinging.' },
-  ohtri:      { name: 'Overhead dumbbell triceps extension', w: 25, cue: 'One dumbbell, both hands. Deep stretch behind your head.' },
-  bbcurl:     { name: 'Barbell curl', w: 50, cue: 'Elbows pinned to your sides. No swinging.' },
-  benchdip:   { name: 'Bench dips', w: null, bw: true, cue: 'Hands on a bench behind you, lower to ~90° at the elbow.' },
-  tib:        { name: 'Tibialis raise', w: null, bw: true, reps: '15–20', cue: 'Back against a wall, heels out a foot, lift your toes toward your shins.' },
+  legpress:   { name: 'Leg press', w: 125, old: true, unit: 'lb', setting: 'Setting 8', gear: 'Leg press machine',
+                how: ['Low back flat against the pad, feet shoulder-width in the middle of the platform.', 'Lower until your knees reach about 90°.', 'Press through your whole foot. Don\'t lock your knees at the top.'],
+                back: 'Stop the rep higher if your tailbone starts to curl off the pad.' },
+  dbrdl:      { name: 'Dumbbell Romanian deadlift', w: 25, unit: 'lb each', gear: 'Dumbbells',
+                how: ['Stand tall, dumbbells at your thighs, knees soft.', 'Push your hips straight back and slide the bells down your legs until you feel the hamstring stretch (about mid-shin).', 'Squeeze your glutes to stand up.'],
+                back: 'Brace your abs first. It\'s a hip hinge: your back stays long the whole time.' },
+  stepup:     { name: 'Box step-up', w: null, unit: 'lb each', reps: '8 each leg', gear: 'Jump box + dumbbells',
+                how: ['Box about knee height. Start with no weight, then hold dumbbells at your sides.', 'Whole foot on the box, lean slightly forward, drive up through that heel.', 'Lower slowly on the same leg. Do all reps, then switch legs.'],
+                back: 'Trains the hiking and pack-out pattern.' },
+  backext:    { name: 'Back extension', bw: true, reps: '10', gear: 'Back extension machine',
+                how: ['Pad just below your hip bones, ankles locked in.', 'Hinge at the hips and lower with a straight back.', 'Rise until your body makes a straight line, 2 seconds up and 2 down.'],
+                back: 'Don\'t arch past straight at the top. Hold a plate to your chest only once 2×15 feels easy.' },
+  trxcurl:    { name: 'TRX hamstring curl', bw: true, reps: '10', gear: 'TRX',
+                how: ['Lie on your back with your heels in the TRX foot cradles.', 'Lift your hips into a bridge.', 'Pull your heels toward your butt, then straighten slowly. Keep the hips up.'],
+                back: 'Stands in for the leg-curl machine the gym doesn\'t have.' },
+  gobletsq:   { name: 'Goblet squat', w: null, unit: 'lb', gear: 'Kettlebell',
+                how: ['Hold a kettlebell by the horns against your chest.', 'Feet a bit wider than hips, toes slightly out. Sit down between your heels.', 'Chest tall, elbows inside your knees at the bottom, then drive up.'],
+                back: 'The weight in front keeps your torso upright, which is easy on the low back.' },
+  calfstand:  { name: 'Standing calf raise', w: 35, old: true, unit: 'lb', gear: 'Box + dumbbell',
+                how: ['Balls of your feet on a box edge, dumbbell in one hand, other hand steadying you.', 'Drop your heels for a full stretch.', 'Rise as high as you can and pause 1 second.'] },
+  farmer:     { name: 'Farmer\'s carry', w: 40, unit: 'lb each', reps: '40 m', gear: 'Dumbbells or kettlebells',
+                how: ['Pick the weights up like a deadlift: hips back, flat back.', 'Walk tall with short, quick steps, shoulders down, abs braced.', 'Set them down the same way you picked them up.'],
+                back: 'Don\'t lean to either side. Carries train your trunk to protect the spine and build grip.' },
+  birddog:    { name: 'Bird dog', bw: true, reps: '6 each side', gear: 'Yoga mat',
+                how: ['On hands and knees, back flat, abs lightly braced.', 'Reach one arm forward and the opposite leg back until level. Hold 5 seconds.', 'Return and switch sides. Keep your hips level.'],
+                back: 'Part of McGill\'s "Big 3" for back endurance.' },
+  curlup:     { name: 'McGill curl-up', bw: true, reps: '6 (5-s holds)', gear: 'Yoga mat',
+                how: ['On your back, one knee bent, hands under your low back to keep its natural curve.', 'Lift your head and shoulders an inch or two as one piece. Hold 5 seconds.', 'Lower and repeat. It is not a sit-up.'],
+                back: 'Big 3. Works the abs without rounding the spine.' },
+  sideplank:  { name: 'Side plank', bw: true, reps: '20–30 s each side', gear: 'Yoga mat',
+                how: ['On your side, elbow under your shoulder, knees bent (easier) or legs straight.', 'Lift your hips so you\'re straight from head to knees or feet.', 'Hold, breathing normally, then switch sides.'],
+                back: 'Big 3. Builds the side-to-side stability that protects the spine.' },
+  deadhang:   { name: 'Dead hang', bw: true, reps: '20–30 s', gear: 'Pull-up bar',
+                how: ['Grip the bar shoulder-width.', 'Hang with your arms straight and shoulders gently engaged.', 'Breathe and let your spine lengthen. Drop when your grip goes.'],
+                back: 'Grip strength plus a gentle decompression for the back.' },
+  latpull:    { name: 'Lat pulldown', w: 90, unit: 'lb', gear: 'Lat pulldown machine',
+                how: ['Thighs under the pads, grip a little wider than your shoulders.', 'Lean back slightly and pull the bar to your upper chest, elbows down and back.', 'Let it rise all the way for a full stretch.'],
+                back: 'No swinging. Ribs down.' },
+  seatedrow:  { name: 'Seated row', w: 90, unit: 'lb', gear: 'Seated row machine or cable',
+                how: ['Sit tall: chest on the pad (machine) or knees soft (cable).', 'Pull the handles to your lower ribs and squeeze your shoulder blades together.', 'Return slowly until your arms are straight and your shoulders reach forward.'],
+                back: 'Upper-back strength supports posture and the spine.' },
+  pullup:     { name: 'Pull-up', bw: true, reps: '3–5', gear: 'Pull-up bar',
+                how: ['Hang with hands shoulder-width, palms facing away (or toward you for chin-ups).', 'Pull your chest toward the bar until your chin clears it.', 'Lower all the way under control. Stop 1–2 reps before you can\'t do another.'] },
+  inclinedb:  { name: 'Incline dumbbell press', w: null, unit: 'lb each', gear: 'Adjustable bench + dumbbells',
+                how: ['Set the bench to about 30°. Sit back with the dumbbells at your shoulders.', 'Press up until your arms are straight over your chest.', 'Lower slowly to a deep stretch at chest level.'],
+                back: 'Chest press machine is the swap (you logged 70 lb).' },
+  dbpress:    { name: 'Seated dumbbell shoulder press', w: null, unit: 'lb each', gear: 'Bench (upright) + dumbbells',
+                how: ['Bench upright, back against the pad, dumbbells at your shoulders.', 'Press straight up without arching your back.', 'Lower to ear level.'],
+                back: 'Keep your ribs down so your low back doesn\'t arch.' },
+  facepull:   { name: 'Face pull', w: 25, unit: 'lb', reps: '15', gear: 'Cable + rope',
+                how: ['Rope on the cable at upper-chest height.', 'Pull toward your face, splitting the rope ends past your ears, elbows high.', 'Pause, then return slowly.'],
+                back: 'Great for posture and shoulder health.' },
+  crossover:  { name: 'Cable crossover', w: null, unit: 'lb per side', gear: 'Dual cable',
+                how: ['Handles set high, step forward into a slight lean.', 'Bring your hands together in a wide hug in front of your chest.', 'Squeeze, then open slowly to a stretch.'] },
+  lateral:    { name: 'Cable lateral raise', w: null, unit: 'lb', gear: 'Cable (low)',
+                how: ['Stand side-on to a low pulley, handle in the far hand.', 'Raise your arm out to the side to shoulder height, leading with the elbow.', 'Lower slowly. Do all reps, then switch arms.'] },
+  neck:       { name: 'Neck training', bw: true, reps: '15 each way', gear: 'Bodyweight or light plate', link: NECK_VIDEO,
+                how: ['Light and slow: forward, back and each side.', 'Small range, no jerking.', 'Follow your video for the exact moves.'] },
+  inclinecurl:{ name: 'Incline dumbbell curl', w: 25, old: true, unit: 'lb each', gear: 'Bench (45°) + dumbbells',
+                how: ['Bench at 45°, lie back with your arms hanging straight down.', 'Curl both dumbbells up without moving your elbows forward.', 'Lower all the way for a full stretch.'] },
+  ohtri:      { name: 'Overhead triceps extension', w: 25, old: true, unit: 'lb', gear: 'Dumbbell or cable rope',
+                how: ['Hold one dumbbell with both hands overhead (or face away from a cable with the rope).', 'Lower it behind your head for a deep stretch, elbows pointing up.', 'Extend back to straight arms.'],
+                back: 'Brace your abs so your low back doesn\'t arch.' },
+  captain:    { name: 'Captain\'s chair knee raise', bw: true, reps: '10', gear: 'Captain\'s chair',
+                how: ['Back against the pad, forearms on the rests.', 'Bring your knees up toward your chest by curling your pelvis up slightly.', 'Lower slowly without swinging.'] },
+  bbcurl:     { name: 'Barbell curl', w: 50, old: true, unit: 'lb', gear: 'Barbell',
+                how: ['Stand tall, hands shoulder-width, elbows pinned to your sides.', 'Curl the bar up without leaning back.', 'Lower all the way down slowly.'] },
+  pushdown:   { name: 'Triceps pushdown', w: null, unit: 'lb', gear: 'Cable + rope or bar',
+                how: ['Cable high, elbows tucked at your sides.', 'Push down until your arms are straight; spread the rope at the bottom.', 'Let it rise to about 90° at the elbow, then repeat.'] },
+  tib:        { name: 'Tibialis raise', bw: true, reps: '15–20', gear: 'Wall',
+                how: ['Back against a wall, heels about a foot out.', 'Lift your toes toward your shins as high as you can.', 'Lower slowly.'] },
   // away-from-gym
-  bwsquat:    { name: 'Bodyweight squat', bw: true, reps: '15', cue: 'Full depth, controlled.' },
-  pushup:     { name: 'Push-ups', bw: true, reps: '10', cue: 'Straight line head to heels. Knees down is fine.' },
-  revlunge:   { name: 'Reverse lunge', bw: true, reps: '10 each leg', cue: 'Step back, back knee to the floor, drive up.' },
-  bridge:     { name: 'Glute bridge', bw: true, reps: '15', cue: 'Squeeze at the top for a second.' },
-  plank:      { name: 'Plank', bw: true, reps: '30 s', cue: 'Ribs down, squeeze glutes.' }
+  bwsquat:    { name: 'Bodyweight squat', bw: true, reps: '15', how: ['Feet shoulder-width.', 'Sit down to full depth with your chest tall.', 'Stand up and squeeze your glutes.'] },
+  pushup:     { name: 'Push-ups', bw: true, reps: '10', how: ['Hands under your shoulders.', 'Body straight from head to heels (knees down is fine).', 'Lower your chest to the floor and press up.'] },
+  revlunge:   { name: 'Reverse lunge', bw: true, reps: '10 each leg', how: ['Step one foot back.', 'Lower until your back knee nearly touches the floor.', 'Drive through the front heel to stand.'] },
+  bridge:     { name: 'Glute bridge', bw: true, reps: '15', how: ['On your back, knees bent, feet flat.', 'Drive your hips up and squeeze your glutes for 1 second.', 'Lower slowly.'] },
+  plank:      { name: 'Plank', bw: true, reps: '30 s', how: ['Forearms under your shoulders.', 'Body straight, ribs down, glutes squeezed.', 'Breathe and hold.'] }
 };
 const FLOW = ['Cat-cow', 'World\'s greatest stretch — left', 'World\'s greatest stretch — right', '90/90 hip switches', 'Couch stretch — left', 'Couch stretch — right', 'Thoracic open book', 'Deep squat hold', 'Child\'s pose', 'Dead bug'];
+const FINISHER = ['Cat-cow', 'BOSU balance — left leg', 'BOSU balance — right leg', 'Half-kneeling hip flexor stretch', 'Thoracic open book'];
+const MORNING_SPINE = 'Back tip: for the first hour after waking, skip toe-touches and sit-ups. The core moves here are spine-friendly.';
 
 const STAGES = [
-  { n: 1, name: 'Show up', blurb: '10–15 min. Two exercises, light weights. The only goal is the rep of showing up.' },
-  { n: 2, name: 'Build', blurb: '25–35 min. Every exercise on the plan, lighter Schedule B weights. HIIT starts gentle.' },
-  { n: 3, name: 'Strong', blurb: '40–50 min. Three working sets, longer cardio, real intervals.' },
+  { n: 1, name: 'Show up', blurb: '10–15 min. Two exercises (four quick core moves on Back day), light weights. The goal is showing up.' },
+  { n: 2, name: 'Build', blurb: '25–35 min. The top five or six exercises, moderate weights. HIIT starts gentle.' },
+  { n: 3, name: 'Strong', blurb: '40–50 min. Most of the plan, three working sets, real intervals.' },
   { n: 4, name: 'Full plan', blurb: 'Your calendar plan as written. Schedule A and B alternate by month.' }
 ];
-const STAGE_AT = [0, 2, 5, 8]; // strong weeks needed to reach stage 1..4
+const STAGE_AT = [0, 3, 6, 10]; // weeks that hit your weekly target, needed to reach stage 1..4
 
-/* ═══════════════════════ STATS: streaks, freezes, stages ═══════════════════════ */
+/* ═══════════════════════ STATS: weekly streak (main), daily bonus, stages ═══════════════════════ */
+const weekStart = k => addDays(k, -dowOf(k));
+const isDone = k => !!(S.history[k] && S.history[k].done);
+const weeklyTarget = () => Math.min(7, Math.max(1, +S.settings.weeklyTarget || 3));
+function weekCount(ws, upTo) {
+  let cnt = 0, avail = 0;
+  for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if (d < S.startDate) continue; avail++; if ((!upTo || d <= upTo) && isDone(d)) cnt++; }
+  return { cnt, avail, need: Math.min(weeklyTarget(), avail) };
+}
 function stats(t = today()) {
-  const r = { streak: 0, best: 0, freezes: 1, frozen: new Set(), missed: new Set(), done: 0, xp: 0, doneToday: false, perfectWeeks: 0 };
+  const r = { weekStreak: 0, bestWeeks: 0, freezes: 1, frozenWeeks: new Set(), missedWeeks: new Set(), hitWeeks: 0,
+              done: 0, xp: 0, doneToday: false, perfectWeeks: 0, dayStreak: 0, bestDays: 0, gap: 0, week: { cnt: 0, need: weeklyTarget(), avail: 7 } };
   if (!S.startDate) return r;
+  // totals + daily streak (bonus)
+  let run = 0, lastDone = null;
   for (let d = S.startDate; d <= t; d = addDays(d, 1)) {
-    const h = S.history[d];
-    if (h && h.done) {
-      r.streak++; r.done++; r.xp += h.xp || 0;
-      if (r.streak % 7 === 0 && r.freezes < 2) r.freezes++;
-      if (h.freezeDrop && r.freezes < 2) r.freezes++;
-      if (d === t) r.doneToday = true;
-    } else if (d < t) {
-      if (r.freezes > 0) { r.freezes--; r.frozen.add(d); }
-      else { r.streak = 0; r.missed.add(d); }
-    }
-    r.best = Math.max(r.best, r.streak);
-    if (dowOf(d) === 6 && d < t) { let all = true; for (let i = 0; i < 7; i++) { const x = addDays(d, -i); if (x < S.startDate || !(S.history[x] && S.history[x].done)) all = false; } if (all) r.perfectWeeks++; }
+    if (isDone(d)) { r.done++; r.xp += S.history[d].xp || 0; run++; r.bestDays = Math.max(r.bestDays, run); if (d < t) lastDone = d; }
+    else if (d < t) run = 0;
   }
-  const y = addDays(t, -1);
-  r.missedYesterday = y >= S.startDate && !(S.history[y] && S.history[y].done);
-  r.yesterdayFrozen = r.frozen.has(y);
-  r.strength = habitStrength(r.done, r.missed.size + r.frozen.size);
+  r.doneToday = isDone(t);
+  r.dayStreak = r.doneToday ? run : (isDone(addDays(t, -1)) ? run : 0);
+  r.gap = lastDone ? daysBetween(lastDone, t) : (r.done ? 0 : 99); // days since the last workout before today
+  // weekly streak
+  const curWs = weekStart(t);
+  for (let ws = weekStart(S.startDate); ws < curWs; ws = addDays(ws, 7)) {
+    const w = weekCount(ws);
+    if (w.avail < 2) continue; // a start mid-Saturday doesn't count either way
+    for (let i = 0; i < 7; i++) { const h = S.history[addDays(ws, i)]; if (h && h.freezeDrop && r.freezes < 2) r.freezes++; }
+    if (w.cnt >= w.need) {
+      r.weekStreak++; r.hitWeeks++;
+      if (r.weekStreak % 4 === 0 && r.freezes < 2) r.freezes++;
+      if (w.cnt === 7) r.perfectWeeks++;
+    } else if (r.freezes > 0) { r.freezes--; r.frozenWeeks.add(ws); }
+    else { r.weekStreak = 0; r.missedWeeks.add(ws); }
+    r.bestWeeks = Math.max(r.bestWeeks, r.weekStreak);
+  }
+  r.week = weekCount(curWs, t);
+  r.weekHit = r.week.cnt >= r.week.need;
+  if (r.weekHit) { r.weekStreak++; r.hitWeeks++; r.bestWeeks = Math.max(r.bestWeeks, r.weekStreak); }
+  r.lastWeekFrozen = r.frozenWeeks.has(addDays(curWs, -7));
+  r.daysLeft = 7 - dowOf(t); // including today
+  r.strength = habitStrength(r.done, r.missedWeeks.size * 2);
   return r;
 }
 // Lally et al. 2010: automaticity rises along an asymptotic curve, fastest early. ~66 reps to plateau.
 const K = 0.045;
 function habitStrength(done, misses) { const eff = Math.max(0, done - 0.3 * misses); return 1 - Math.exp(-K * eff); }
 
-function weekNeed(avail) { return avail >= 7 ? 5 : Math.ceil(avail * 5 / 7); }
 function stageInfo(t = today()) {
-  const out = { stage: 1, q: 0, weekDone: 0, weekNeed: 5, auto: 1 };
-  if (!S.startDate) return out;
-  const curWs = addDays(t, -dowOf(t));
-  for (let ws = addDays(S.startDate, -dowOf(S.startDate)); ws < curWs; ws = addDays(ws, 7)) {
-    let avail = 0, cnt = 0;
-    for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if (d < S.startDate) continue; avail++; if (S.history[d] && S.history[d].done) cnt++; }
-    if (avail >= 3 && cnt >= weekNeed(avail)) out.q++;
-  }
-  let avail = 0;
-  for (let i = 0; i < 7; i++) { const d = addDays(curWs, i); if (d < S.startDate) continue; avail++; if (d <= t && S.history[d] && S.history[d].done) out.weekDone++; }
-  out.weekNeed = weekNeed(avail);
-  out.auto = out.q >= STAGE_AT[3] ? 4 : out.q >= STAGE_AT[2] ? 3 : out.q >= STAGE_AT[1] ? 2 : 1;
-  out.stage = S.settings.stage === 'auto' ? out.auto : +S.settings.stage;
-  return out;
+  const st = stats(t), q = st.hitWeeks - (st.weekHit ? 1 : 0); // only finished weeks unlock stages
+  const auto = q >= STAGE_AT[3] ? 4 : q >= STAGE_AT[2] ? 3 : q >= STAGE_AT[1] ? 2 : 1;
+  return { q, auto, stage: S.settings.stage === 'auto' ? auto : +S.settings.stage, weekDone: st.week.cnt, weekNeed: st.week.need };
 }
 
 /* ═══════════════════════ WORKOUT BUILDER ═══════════════════════ */
 function suggestWeight(id, stage) {
   if (S.weights[id] != null) return S.weights[id];
   const e = EX[id]; if (!e || e.w == null) return null;
-  return stage <= 2 ? Math.max(5, Math.round(e.w * 0.8 / 5) * 5) : e.w; // ease back in after 6 months off
+  return e.old && stage <= 2 ? Math.max(5, Math.round(e.w * 0.8 / 5) * 5) : e.w; // ease back in after a long break
 }
 function strengthRx(stage) {
-  if (stage === 1) return { count: 2, sets: 2, reps: '12', rest: 75, warm: 5, note: 'Light weights. Stop each set with 3 reps left in the tank.' };
-  if (stage === 2) return { sets: 2, reps: '10–15', rest: 90, warm: 5, note: 'Schedule B style: moderate weight, smooth reps.' };
-  if (stage === 3) return { sets: 3, reps: '8–12', rest: 90, warm: 5, note: 'Three working sets. Last reps should feel hard but clean.' };
+  if (stage === 1) return { sets: 2, reps: '12', rest: 75, warm: 4, note: 'Light weights. Stop each set with 3 reps left in the tank.' };
+  if (stage === 2) return { sets: 2, reps: '10–15', rest: 75, warm: 5, note: 'Schedule B style: moderate weight, smooth reps.' };
+  if (stage === 3) return { sets: 3, reps: '8–12', rest: 90, warm: 5, note: 'Three working sets. Last reps hard but clean.' };
   return new Date().getMonth() % 2 === 0
     ? { sets: 3, reps: '4–8', rest: 120, warm: 10, sched: 'A', note: 'Schedule A this month: heavier, ~2 min rest. Add a 4th set if you feel great.' }
     : { sets: 3, reps: '8–15', rest: 90, warm: 10, sched: 'B', note: 'Schedule B this month: moderate weight, ~90 s rest.' };
 }
 function isTravel(k) { return (S.settings.travel || []).some(r => r.from && r.to && k >= r.from && k <= r.to); }
+function dayFor(k) { const o = S.dayOverride && S.dayOverride[k]; return o != null ? +o : dowOf(k); }
 
-function buildWorkout(k, stage, mode) {
-  const D = DAYS[dowOf(k)], steps = [];
+function buildWorkout(k, stage, mode, dayIdx) {
+  const di = dayIdx != null ? dayIdx : dayFor(k), D = DAYS[di], steps = [];
   let label = `Stage ${stage} · ${STAGES[stage - 1].name}`, note = '';
   if (mode === 'travel') {
     label = 'Away-from-gym version';
     if (D.kind === 'zone2' || D.kind === 'cardio') steps.push({ type: 'timer', title: 'Brisk walk', minutes: [15, 25, 35, 45][stage - 1], detail: 'Outside or a hotel treadmill. Conversational pace.' });
     else ['bwsquat', 'pushup', 'revlunge', 'bridge', 'plank'].forEach(id => steps.push({ type: 'sets', ex: id, sets: stage === 1 ? 2 : 3, reps: EX[id].reps, rest: 45 }));
+    note = 'Long drive or flight? Get up and stretch every 1–2 hours and keep drinking water.';
   } else if (mode === 'min') {
     label = '5-minute version';
-    note = 'Small days keep the streak alive. That\'s the whole point.';
+    note = 'Small days still count toward your week.';
     if (D.kind === 'strength') D.order.slice(0, 2).forEach(id => steps.push({ type: 'sets', ex: id, sets: 1, reps: EX[id].reps || '12', rest: 45 }));
     else if (D.kind === 'recovery') steps.push({ type: 'flow', title: 'Mobility', moves: FLOW.slice(0, 5), secs: 60 });
     else steps.push({ type: 'timer', title: 'Easy cardio', minutes: 5, detail: 'Any machine, easy pace. Five minutes counts.' });
   } else {
     switch (D.kind) {
       case 'strength': {
-        const P = strengthRx(stage); note = P.note;
+        const P = strengthRx(stage); note = D.back ? MORNING_SPINE : P.note;
         if (P.sched) label += ` · Schedule ${P.sched}`;
-        steps.push({ type: 'timer', title: 'Warm-up', minutes: P.warm, detail: 'Easy bike or rower. Get warm, not tired.' });
-        (P.count ? D.order.slice(0, P.count) : D.order).forEach(id =>
-          steps.push({ type: 'sets', ex: id, sets: id === 'neck' ? 2 : P.sets, reps: EX[id].reps || P.reps, rest: id === 'neck' ? 45 : P.rest }));
+        steps.push({ type: 'timer', title: 'Warm-up', minutes: P.warm, detail: 'Easy rower or bike. Get warm, not tired. ' + MORNING_SPINE });
+        D.order.slice(0, D.counts[stage - 1]).forEach(id => {
+          const e = EX[id], hold = e.bw && (repUnit(e.reps) !== 'reps' || /holds/.test(e.reps || ''));
+          steps.push({ type: 'sets', ex: id, sets: id === 'neck' ? 2 : (D.back && stage === 1 ? 2 : P.sets), reps: e.reps || P.reps, rest: id === 'neck' || hold ? 45 : P.rest });
+        });
+        steps.push({ type: 'flow', title: 'Mobility & balance finisher', moves: FINISHER, secs: 45 });
         break;
       }
       case 'zone2':
-        steps.push({ type: 'timer', title: 'Zone 2 treadmill', minutes: [15, 30, 45, 60][stage - 1], detail: 'Treadmill 3.5 mph at 4.5% incline (your old Zone 2 setting). You should be able to talk. Nasal breathing if you can.' });
+        steps.push({ type: 'timer', title: 'Zone 2 treadmill', minutes: [15, 30, 45, 60][stage - 1], detail: 'Treadmill 3.5 mph at 4.5% incline (or rower / bike). You should be able to talk. Nasal breathing if you can. Good podcast time.' });
         note = stage < 4 ? 'Working up to 60–75 min on the full plan.' : 'Add a weighted vest or backpack when this feels easy.';
         break;
       case 'cardio':
-        steps.push({ type: 'timer', title: 'Moderate cardio', minutes: [12, 20, 30, 35][stage - 1], detail: 'Rower, bike or stair climber at about 75–80% effort. Hard to talk, but steady.' });
+        steps.push({ type: 'timer', title: 'Moderate cardio', minutes: [12, 20, 30, 35][stage - 1], detail: 'StairMaster, rower or bike at about 75–80% effort. Hard to talk, but steady.' });
         break;
       case 'hiit':
-        if (stage === 1) { steps.push({ type: 'timer', title: 'Easy elliptical', minutes: 15, detail: 'Zone 2 pace. HIIT unlocks at Stage 2. Today you build the base.' }); }
+        if (stage === 1) { steps.push({ type: 'timer', title: 'Easy rower or elliptical', minutes: 15, detail: 'Zone 2 pace. HIIT unlocks at Stage 2. Today you build the base.' }); }
         else {
           const I = { 2: { rounds: 4, work: 20, rest: 40, warm: 5, cool: 3 }, 3: { rounds: 6, work: 30, rest: 30, warm: 5, cool: 4 }, 4: { rounds: 10, work: 30, rest: 10, warm: 5, cool: 5 } }[stage];
-          steps.push(Object.assign({ type: 'intervals', title: 'Elliptical intervals', detail: 'Hard means hard. Easy means really easy. Perfect form the whole way.' }, I));
+          steps.push(Object.assign({ type: 'intervals', title: 'Intervals: rower, bike or elliptical', detail: 'Hard means hard. Easy means really easy. Perfect form the whole way.' }, I));
           if (stage === 4) note = 'Full plan allows 20–60 s sprints, 8–12 rounds. Adjust as you like.';
-        }
-        break;
-      case 'recovery':
-        if (stage === 1) {
-          steps.push({ type: 'flow', title: 'Mobility flow', moves: FLOW.slice(0, 8), secs: 60 });
-          steps.push({ type: 'check', title: 'Finish your shower cold', detail: 'Last 30 seconds cold. That\'s it.' });
-        } else if (stage === 2) {
-          steps.push({ type: 'flow', title: 'Mobility flow', moves: FLOW, secs: 60 });
-          steps.push({ type: 'check', title: 'Cold finish: 60–90 seconds', detail: 'End your shower cold.' });
-          steps.push({ type: 'check', title: 'Sauna 10 min (optional)', detail: 'Only if you have access.', optional: true });
-        } else {
-          steps.push({ type: 'flow', title: 'Mobility flow', moves: FLOW, secs: 60 });
-          steps.push({ type: 'check', title: 'Sauna 20 min → cold 5 min, repeat 3×', detail: 'No sauna? Cold finish of 2–3 minutes instead.',
-            links: [['Heat protocol', 'https://hubermanlab.com/deliberate-heat-exposure-protocols-for-health-and-performance/'], ['Cold protocol', 'https://hubermanlab.com/the-science-and-use-of-cold-exposure-for-health-and-performance/']] });
         }
         break;
     }
   }
-  return { k, D, stage, mode, label, note, steps, minutes: estMinutes(steps) };
+  return { k, di, D, stage, mode, label, note, steps, minutes: estMinutes(steps) };
 }
 function estMinutes(steps) {
   let s = 0;
@@ -551,15 +618,26 @@ function estMinutes(steps) {
 }
 function stepSummary(x, stage) {
   if (x.type === 'sets') {
-    const e = EX[x.ex], w = suggestWeight(x.ex, stage);
-    return [e.name, `${x.sets} × ${x.reps}${w ? ` · ${w} lb` : ''}`];
+    const e = EX[x.ex], w = e.bw ? null : suggestWeight(x.ex, stage);
+    return [e.name, `${x.sets} × ${x.reps}${w ? ` · ${w} ${unitShort(e)}` : ''}`];
   }
   if (x.type === 'timer') return [x.title, `${x.minutes} min`];
   if (x.type === 'intervals') return [x.title, `${x.rounds} × ${x.work}s/${x.rest}s`];
-  if (x.type === 'flow') return [x.title, `${x.moves.length} min`];
+  if (x.type === 'flow') return [x.title, `${Math.round(x.moves.length * x.secs / 60)} min`];
   return [x.title, x.optional ? 'optional' : '✓'];
 }
+const unitShort = e => (e.unit || 'lb').replace('lb each', 'lb ea').replace('lb per side', 'lb/side');
 function defaultMode(k) { return S.modeOverride[k] || (isTravel(k) ? 'travel' : 'planned'); }
+
+/* Set logging helpers */
+const repNum = s => { const m = String(s || '').match(/\d+/); return m ? +m[0] : 10; };
+const repTop = s => { const m = String(s || '').match(/(\d+)\s*[–-]\s*(\d+)/); return m ? +m[2] : repNum(s); };
+const repUnit = s => { s = String(s || ''); if (/holds/.test(s)) return 'reps'; if (/\d\s*s\b/.test(s)) return 'sec'; if (/\d\s*m\b/.test(s)) return 'm'; return 'reps'; };
+function lastLog(exId, before) {
+  const days = Object.keys(S.history).filter(d => d < before && S.history[d].log).sort().reverse();
+  for (const d of days) { const e = (S.history[d].log.entries || []).find(x => x.ex === exId); if (e && e.sets && e.sets.length) return { day: d, sets: e.sets }; }
+  return null;
+}
 
 /* ═══════════════════════ OURA ═══════════════════════ */
 const OURA_CLIENT_ID = '8c742b04-eefb-453e-8436-4e14890c1d7b'; // public ID, safe to ship (no secret in this app)
@@ -638,29 +716,34 @@ function readinessAdvice() {
 /* ═══════════════════════ TODAY VIEW ═══════════════════════ */
 let todayMode = null;
 const DOW_LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const MILESTONES = [3, 7, 14, 30, 50, 66, 100, 150, 200, 365];
+const WEEK_MILESTONES = [1, 2, 4, 8, 12, 26, 52];
 
 function renderToday() {
-  const t = today(), st = stats(t), si = stageInfo(t), D = DAYS[dowOf(t)], hour = new Date().getHours();
+  const t = today(), st = stats(t), si = stageInfo(t), hour = new Date().getHours();
   if (!todayMode) todayMode = defaultMode(t);
-  const W = buildWorkout(t, si.stage, todayMode);
+  const di = dayFor(t), D = DAYS[di];
+  const W = buildWorkout(t, si.stage, todayMode, di);
   const h = S.history[t];
   const adv = readinessAdvice();
+  const target = weeklyTarget(), wk = st.week, goalW = S.goalWeeks || 4;
   let html = `
   <div class="top">
     <div><div class="eyebrow">${esc(prettyDate(t))}</div></div>
     <div class="chips">
-      <div class="chip flame ${st.streak ? '' : 'dim'}" title="Day streak">🔥 ${st.streak}</div>
-      <div class="chip ice ${st.freezes ? '' : 'dim'}" title="Streak freezes">❄️ ${st.freezes}</div>
+      <div class="chip flame ${st.weekStreak ? '' : 'dim'}" title="Week streak">🔥 ${st.weekStreak} wk</div>
+      <div class="chip ice ${st.freezes ? '' : 'dim'}" title="Week freezes">❄️ ${st.freezes}</div>
       <div class="chip" title="XP">⚡ ${st.xp}</div>
     </div>
   </div>
-  <div class="goal">
-    <div class="goal-row"><span>Streak goal</span><span>${Math.min(st.streak, S.goal)} / ${S.goal} days</span></div>
-    <div class="bar"><i style="width:${Math.min(100, st.streak / S.goal * 100)}%"></i></div>
+  <div class="card" style="padding:14px 16px">
+    <div class="goal-row"><span><b style="color:var(--ink)">This week</b> · ${wk.cnt} of ${wk.need} workouts</span><span>${st.weekHit ? '✓ week counted' : `${st.daysLeft} day${st.daysLeft === 1 ? '' : 's'} left`}</span></div>
+    <div class="bar ${st.weekHit ? 'go' : ''}"><i style="width:${Math.min(100, wk.cnt / Math.max(1, wk.need) * 100)}%"></i></div>
+    <div class="goal-row" style="margin:10px 0 6px"><span>Streak goal</span><span>${Math.min(st.weekStreak, goalW)} / ${goalW} weeks</span></div>
+    <div class="bar"><i style="width:${Math.min(100, st.weekStreak / goalW * 100)}%"></i></div>
+    ${st.dayStreak >= 2 ? `<div class="small" style="margin-top:8px;color:var(--flame)">Bonus: ${st.dayStreak} days in a row (+${Math.min(25, st.dayStreak * 5)} XP)</div>` : ''}
   </div>`;
 
-  // banners (only one or two, most important first)
+  // banners (two at most, most important first)
   const banners = [];
   const c = ouraCache();
   if (!st.doneToday && c && c.day === t && (c.workouts || []).length) {
@@ -668,33 +751,37 @@ function renderToday() {
     banners.push(`<div class="banner go"><span class="ico">💍</span><div>Oura logged ${esc(w.activity || 'a workout')}${tm ? ' at ' + tm : ''}. Count it for today?<br><button class="bbtn" onclick="logOuraWorkout()">Count it</button></div></div>`);
   }
   if (!st.doneToday) {
-    if (st.yesterdayFrozen) banners.push(`<div class="banner ice"><span class="ico">❄️</span><div>A streak freeze covered yesterday and saved your streak. Today counts double: comebacks earn 2× XP.</div></div>`);
-    else if (st.missedYesterday && st.done > 0) banners.push(`<div class="banner flame"><span class="ico">↩️</span><div><b>Comeback day.</b> Yesterday got away; that's normal and doesn't undo the habit. Show up today for 2× XP.<br><button class="link" onclick="logYesterday()">I trained yesterday but forgot to log it</button></div></div>`);
-    if (adv && adv.level === 'low') banners.push(`<div class="banner ice"><span class="ico">💤</span><div>${adv.lowSleep ? `Only ${adv.c.sleepHrs.toFixed(1)} h of sleep` : `Readiness ${adv.c.readiness}`}. Do the 5-minute version today. Keeping the streak is the win.<br><button class="bbtn" onclick="setMode('min')">Switch to 5 minutes</button></div></div>`);
-    else if (hour >= 8 && st.streak > 0) banners.push(`<div class="banner flame"><span class="ico">⏳</span><div>Your ${st.streak}-day streak is on the line. Five minutes saves it.</div></div>`);
+    if (st.done > 0 && st.gap >= 4) banners.push(`<div class="banner go"><span class="ico">👋</span><div><b>Welcome back.</b> It's been ${st.gap} days. No catching up and no guilt: one short session restarts the habit, and comebacks earn 2× XP.<br><button class="bbtn" onclick="setMode('min')">Start with 5 minutes</button></div></div>`);
+    else if (st.lastWeekFrozen && wk.cnt === 0) banners.push(`<div class="banner ice"><span class="ico">❄️</span><div>A freeze covered last week and saved your ${st.weekStreak}-week streak. Fresh week, fresh start.</div></div>`);
+    const need = wk.need - wk.cnt;
+    if (adv && adv.level === 'low') banners.push(`<div class="banner ice"><span class="ico">💤</span><div>${adv.lowSleep ? `Only ${adv.c.sleepHrs.toFixed(1)} h of sleep` : `Readiness ${adv.c.readiness}`}. Do the 5-minute version, or take today off if your week is on track.<br><button class="bbtn" onclick="setMode('min')">Switch to 5 minutes</button></div></div>`);
+    else if (need > 0 && need >= st.daysLeft) banners.push(`<div class="banner flame"><span class="ico">⏳</span><div>You need ${need} more this week to keep your ${st.weekStreak ? st.weekStreak + '-week ' : ''}streak. ${need === st.daysLeft ? 'Every day left counts.' : ''} Five minutes counts.</div></div>`);
     if (isTravel(t) && todayMode === 'travel') banners.push(`<div class="banner plain"><span class="ico">✈️</span><div>Travel day: the away-from-gym version is loaded.</div></div>`);
   }
   html += banners.slice(0, 2).join('');
 
   if (st.doneToday) {
-    const tm = DAYS[dowOf(addDays(t, 1))];
-    const tomorrow = buildWorkout(addDays(t, 1), stageInfo(addDays(t, 1)).stage, defaultMode(addDays(t, 1)));
+    const tk = addDays(t, 1), tm = DAYS[dayFor(tk)];
+    const tomorrow = buildWorkout(tk, stageInfo(tk).stage, defaultMode(tk));
+    const ents = (h.log && h.log.entries) || [];
     html += `<div class="card done-card">
       <div class="big">🔥</div>
-      <h2 style="margin-top:8px">Done. ${st.streak} day${st.streak === 1 ? '' : 's'} and counting.</h2>
+      <h2 style="margin-top:8px">Done. ${st.weekHit ? `Week counted: ${st.weekStreak} in a row.` : `${wk.cnt} of ${wk.need} this week.`}</h2>
       <div class="next-up">Next: shower, then coffee ☕</div>
       <div class="next-up">+${h.xp} XP today${h.comeback ? ' · comeback bonus' : ''}</div>
+      ${ents.length ? `<div class="small muted" style="margin-top:10px">${ents.filter(e => e.sets).length} exercises logged · see Progress → Workout log</div>` : ''}
+      <button class="skip" onclick="pickWorkout()">Log another workout today</button>
     </div>
     <div class="card"><div class="eyebrow">Tomorrow · Day ${tm.n}</div><h3 style="margin-top:4px">${esc(tm.title)} · ${tomorrow.minutes} min</h3>
-      <div class="small muted">After you brush your teeth: gym clothes on, head down.</div></div>`;
+      <div class="small muted">${st.weekHit ? 'Your week is already counted. Tomorrow is a bonus day.' : 'After you brush your teeth: gym clothes on, head down.'}</div></div>`;
   } else {
     html += `<div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div class="eyebrow">Day ${D.n} of your plan</div>
+        <div class="eyebrow">Day ${D.n} of your plan${di !== dowOf(t) ? ' · swapped' : ''}</div>
         <span class="badge ${todayMode === 'planned' ? 'flame' : ''}">${esc(W.label)}</span>
       </div>
       <h2 style="margin-top:6px">${esc(D.title)}</h2>
-      <div class="muted small" style="margin-top:2px">${W.minutes} min${adv && adv.level !== 'low' && adv.c.readiness != null ? ` · Readiness ${adv.c.readiness}` : ''}</div>
+      <div class="muted small" style="margin-top:2px">${W.minutes} min${adv && adv.level !== 'low' && adv.c.readiness != null ? ` · Readiness ${adv.c.readiness}` : ''} · <button class="link" style="background:none;border:none;text-decoration:underline;color:var(--ink3);font-size:12.5px;padding:0" onclick="pickWorkout()">Swap workout</button></div>
       <ul class="preview">${W.steps.map(x => { const [a, b] = stepSummary(x, W.stage); return `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`; }).join('')}</ul>
       ${W.note ? `<div class="small muted" style="margin:-4px 0 14px">${esc(W.note)}</div>` : ''}
       <button class="btn primary" onclick="startWorkout()">Start</button>
@@ -704,7 +791,7 @@ function renderToday() {
         <button class="${todayMode === 'travel' ? 'on' : ''}" onclick="setMode('travel')">Away</button>
       </div>
     </div>
-    <div class="small muted" style="text-align:center;margin:-2px 0 12px">After I brush my teeth, I put on gym clothes and go down.</div>`;
+    <div class="small muted" style="text-align:center;margin:-2px 0 12px">After I brush my teeth, I put on gym clothes and go down. 🎧</div>`;
   }
 
   // quests
@@ -712,66 +799,89 @@ function renderToday() {
   html += `<div class="card quests"><h3>Daily quests</h3>
     <div class="q ${q.early ? 'done' : ''}"><div class="box">${q.early ? '✓' : ''}</div><div class="t">Early bird: finish before 7:00 am</div><div class="xp">+10</div></div>
     <div class="q ${q.full ? 'done' : ''}"><div class="box">${q.full ? '✓' : ''}</div><div class="t">Do the planned session</div><div class="xp">+10</div></div>
+    <div class="q ${q.logged ? 'done' : ''}"><div class="box">${q.logged ? '✓' : ''}</div><div class="t">Log weight and reps for every set</div><div class="xp">+5</div></div>
     <div class="q ${q.feel ? 'done' : ''}"><div class="box">${q.feel ? '✓' : ''}</div><div class="t">Check in: how did it feel?</div><div class="xp">+5</div></div>
   </div>`;
 
   // week strip
-  const ws = addDays(t, -dowOf(t));
+  const ws = weekStart(t);
   html += `<div class="card"><div class="week">`;
   for (let i = 0; i < 7; i++) {
     const d = addDays(ws, i), hh = S.history[d];
     let cls = '', icon = '';
     if (hh && hh.done) { cls = 'done'; icon = '🔥'; }
-    else if (st.frozen.has(d)) { cls = 'frozen'; icon = '❄️'; }
-    else if (st.missed.has(d)) { cls = 'missed'; icon = '·'; }
     if (d === t) cls += ' today';
     html += `<div><div class="d">${DOW_LETTER[i]}</div><div class="dot ${cls}">${icon}</div><div class="lbl">${DAYS[i].short}</div></div>`;
   }
-  html += `</div><div class="small muted" style="margin-top:10px;text-align:center">This week: ${si.weekDone} of ${si.weekNeed} to count as a strong week</div></div>`;
+  html += `</div><div class="small muted" style="margin-top:10px;text-align:center">${target} workouts a week keeps the streak. Any days you like.</div></div>`;
 
   document.getElementById('v-today').innerHTML = html;
 }
 function setMode(m) { todayMode = m; S.modeOverride = { [today()]: m }; save(); renderToday(); }
+function pickWorkout() {
+  const t = today(), si = stageInfo(t);
+  sheet(`<h3>Pick a workout</h3><div class="small muted">Any workout counts toward your week.</div>
+    ${[1, 3, 2, 5, 0, 4, 6].map(i => { const w = buildWorkout(t, si.stage, 'planned', i); return `<button class="checkbig" style="margin:8px 0 0" onclick="chooseDay(${i})"><div class="box">${i === dayFor(t) ? '✓' : ''}</div><div><b>${esc(DAYS[i].title)}</b><br><span class="small muted">${w.minutes} min · ${DAYS[i].short === 'Back' ? 'core, pulls, carries' : esc(w.steps.filter(x => x.type === 'sets').slice(0, 3).map(x => EX[x.ex].name).join(', ') || w.steps[0].title)}</span></div></button>`; }).join('')}
+    <button class="btn ghost" style="margin-top:12px" onclick="closeSheet()">Cancel</button>`);
+}
+function chooseDay(i) {
+  const t = today();
+  S.dayOverride = { [t]: i }; if (todayMode !== 'travel') todayMode = 'planned'; S.modeOverride = { [t]: todayMode }; save(); closeSheet();
+  if (S.history[t] && S.history[t].done) startWorkout(); else renderToday();
+}
 
 /* ═══════════════════════ PROGRESS VIEW ═══════════════════════ */
 function renderProgress() {
-  const t = today(), st = stats(t), si = stageInfo(t);
+  const t = today(), st = stats(t), si = stageInfo(t), target = weeklyTarget();
   const pct = Math.round(st.strength * 100);
-  // pace over last 14 days
+  // pace: workouts per day over the last 28 days
   let recent = 0, span = 0;
-  for (let i = 0; i < 14; i++) { const d = addDays(t, -i); if (S.startDate && d >= S.startDate) { span++; if (S.history[d] && S.history[d].done) recent++; } }
-  const pace = span ? Math.max(0.3, recent / span) : 0.7;
+  for (let i = 0; i < 28; i++) { const d = addDays(t, -i); if (S.startDate && d >= S.startDate) { span++; if (isDone(d)) recent++; } }
+  const pace = span ? Math.max(0.15, recent / span) : target / 7;
   const effNow = -Math.log(1 - Math.min(st.strength, 0.999)) / K, effTarget = Math.log(20) / K;
   const daysToAuto = Math.max(0, Math.ceil((effTarget - effNow) / pace));
+  const ws = weekStart(t);
+  // this week's numbers
+  let wkMin = 0, wkSets = 0;
+  for (let i = 0; i < 7; i++) { const h = S.history[addDays(ws, i)]; if (h && h.done) { wkMin += h.minutes || 0; ((h.log && h.log.entries) || []).forEach(e => { wkSets += (e.sets || []).length; }); } }
+  const jc = (S.jointLog || {})[ws];
   let html = `<div class="top"><div><div class="eyebrow">Progress</div><h2 class="serif" style="font-weight:500;font-size:26px">How it's going</h2></div></div>
+  <div class="card"><h3>This week</h3>
+    <div class="goal-row"><span>${st.week.cnt} of ${st.week.need} workouts</span><span>${wkMin ? wkMin + ' min · ' : ''}${wkSets} sets logged</span></div>
+    <div class="bar ${st.weekHit ? 'go' : ''}"><i style="width:${Math.min(100, st.week.cnt / Math.max(1, st.week.need) * 100)}%"></i></div>
+    <div class="small" style="margin-top:12px"><b>Joint check.</b> Any morning stiffness over 30 minutes, or swollen, warm or tender joints this week?</div>
+    ${jc ? `<div class="small" style="margin-top:6px;color:${jc.s === 'ok' ? 'var(--go)' : 'var(--warn)'}">${jc.s === 'ok' ? '✓ All good this week.' : 'Noted. Mention it at your next doctor visit (it\'s on your visit prep list). If it keeps happening, don\'t wait for the physical.'} <button class="link" style="background:none;border:none;text-decoration:underline;font-size:12.5px;color:var(--ink3)" onclick="jointCheck(null)">change</button></div>`
+      : `<div class="row" style="margin-top:8px"><button class="sbtn light" onclick="jointCheck('ok')">All good</button><button class="sbtn light" onclick="jointCheck('flag')">Noticed something</button></div>`}
+  </div>
   <div class="stats">
-    <div class="stat"><div class="v">🔥 ${st.streak}</div><div class="l">Day streak</div></div>
-    <div class="stat"><div class="v">${st.best}</div><div class="l">Best streak</div></div>
+    <div class="stat"><div class="v">🔥 ${st.weekStreak}</div><div class="l">Week streak</div></div>
+    <div class="stat"><div class="v">${st.bestWeeks}</div><div class="l">Best weeks</div></div>
     <div class="stat"><div class="v">${st.done}</div><div class="l">Workouts</div></div>
-    <div class="stat"><div class="v">${st.perfectWeeks}</div><div class="l">Perfect weeks</div></div>
+    <div class="stat"><div class="v">${st.bestDays}</div><div class="l">Most days in a row</div></div>
   </div>
   <div class="card"><h3>Habit strength</h3>
     <div class="goal-row"><span>${pct}% automatic</span><span>${pct >= 95 ? 'It\'s automatic' : `~${shortDate(addDays(t, daysToAuto))} at your pace`}</span></div>
     <div class="bar go"><i style="width:${pct}%"></i></div>
     ${curveSvg(st.strength)}
-    <div class="small muted">Habits build fastest early, then level off. Most people need about 66 days, and exercise takes longer than simpler habits. A missed day barely dents this.</div>
+    <div class="small muted">Habits build fastest early, then level off. Every workout counts here, and a missed day barely dents it.</div>
   </div>`;
 
   const ski = S.settings.skiDate;
   if (ski && ski >= t) {
     const dd = daysBetween(t, ski);
     html += `<div class="card"><h3>⛷️ Ski trip</h3><div class="goal-row"><span>${dd} days to go</span><span>~${Math.round(dd * pace)} more workouts at your pace</span></div>
-    <div class="bar ice"><i style="width:${Math.min(100, st.done / Math.max(1, st.done + dd * pace) * 100)}%"></i></div></div>`;
+    <div class="bar ice"><i style="width:${Math.min(100, st.done / Math.max(1, st.done + dd * pace) * 100)}%"></i></div>
+    <div class="small muted" style="margin-top:8px">Legs, Back & Core and Zone 2 days do the most for full ski days.</div></div>`;
   }
 
   html += `<div class="card ladder"><h3>Stages</h3>`;
   STAGES.forEach((s, i) => {
     const cls = s.n === si.stage ? 'cur' : s.n < si.stage ? 'past' : 'locked';
     let status = '';
-    if (s.n === si.stage + 1) status = `<div class="small" style="margin-top:4px;color:var(--flame)">Unlocks after ${STAGE_AT[i] - si.q} more strong week${STAGE_AT[i] - si.q === 1 ? '' : 's'} (5 of 7 days)</div>`;
+    if (s.n === si.stage + 1 && S.settings.stage === 'auto') { const left = Math.max(0, STAGE_AT[i] - si.q); status = `<div class="small" style="margin-top:4px;color:var(--flame)">Unlocks after ${left} more week${left === 1 ? '' : 's'} with ${target}+ workouts</div>`; }
     html += `<div class="rung ${cls}"><div class="n">${s.n < si.stage ? '✓' : s.n}</div><div><div class="serif" style="font-size:16px">${esc(s.name)}</div><div class="small muted">${esc(s.blurb)}</div>${status}</div></div>`;
   });
-  html += `<div class="small muted" style="margin-top:8px">Strong weeks so far: ${si.q}. You only move up when the habit is holding.</div></div>`;
+  html += `<div class="small muted" style="margin-top:8px">Weeks on target so far: ${si.q}. You only move up when the habit is holding.</div></div>`;
 
   // 5-week calendar
   const end = addDays(t, 6 - dowOf(t)), startCal = addDays(end, -34);
@@ -781,16 +891,17 @@ function renderProgress() {
     let cls = 'pre';
     if (S.startDate && d >= S.startDate && d <= t) {
       if (hh && hh.done) cls = hh.mode === 'min' ? 'min' : 'done';
-      else if (st.frozen.has(d)) cls = 'frozen';
-      else if (d < t) cls = 'missed';
-      else cls = '';
+      else if (st.frozenWeeks.has(weekStart(d))) cls = 'frozen';
+      else cls = 'missed';
     }
     if (d > t) cls = 'pre';
     html += `<div class="${cls} ${d === t ? 'tday' : ''}">${+d.slice(8)}</div>`;
   }
-  html += `</div><div class="legend"><span><i style="background:var(--flame)"></i>Workout</span><span><i style="background:var(--flame2)"></i>5-min</span><span><i style="background:#9cc3e6"></i>Freeze</span><span><i style="background:var(--paper3)"></i>Missed</span></div></div>`;
+  html += `</div><div class="legend"><span><i style="background:var(--flame)"></i>Workout</span><span><i style="background:var(--flame2)"></i>5-min</span><span><i style="background:#9cc3e6"></i>Freeze week</span><span><i style="background:var(--paper3)"></i>Rest</span></div></div>`;
 
-  html += `<div class="card"><h3>Milestones</h3><div class="badges">${MILESTONES.map(m => `<div class="b ${st.best >= m ? 'got' : 'lock'}"><span class="e">${st.best >= m ? '🔥' : '🔒'}</span>${m}</div>`).join('')}</div></div>`;
+  html += `<div class="card"><h3>Week-streak milestones</h3><div class="badges">${WEEK_MILESTONES.slice(0, 5).concat([26, 52]).filter((v, i, a) => a.indexOf(v) === i).map(m => `<div class="b ${st.bestWeeks >= m ? 'got' : 'lock'}"><span class="e">${st.bestWeeks >= m ? '🔥' : '🔒'}</span>${m}w</div>`).join('')}</div></div>`;
+
+  html += renderLog(t);
 
   const c = ouraCache();
   if (ouraToken() && c && c.series && c.series.length > 3) {
@@ -800,6 +911,60 @@ function renderProgress() {
       <div class="small muted">These move slowly, over months. Lower resting HR and higher HRV mean the work is paying off.</div></div>`;
   }
   document.getElementById('v-progress').innerHTML = html;
+}
+function jointCheck(v) {
+  const ws = weekStart(today()); S.jointLog = S.jointLog || {};
+  if (v) S.jointLog[ws] = { s: v, at: new Date().toISOString() }; else delete S.jointLog[ws];
+  save(); renderProgress();
+}
+function fmtSets(sets, ex) {
+  const e = EX[ex] || {}, u = repUnit(e.reps || '');
+  return sets.map(s => (s.w ? (u === 'm' ? `${s.w} lb · ${s.r} m` : `${s.w}×${s.r}`) : `${s.r}${u === 'sec' ? 's' : u === 'm' ? 'm' : ''}`)).join(', ');
+}
+let logShown = 8;
+function renderLog(t) {
+  const days = Object.keys(S.history).filter(d => S.history[d].done).sort().reverse();
+  if (!days.length) return '';
+  let html = `<div class="card"><h3>Workout log</h3>`;
+  days.slice(0, logShown).forEach(d => {
+    const h = S.history[d], L = h.log || {};
+    const title = L.title || (h.day != null ? DAYS[h.day].title : 'Workout');
+    html += `<details ${d === t ? 'open' : ''}><summary>${esc(shortDate(d))} · ${esc(title)}${h.mode === 'min' ? ' (5 min)' : h.mode === 'travel' ? ' (away)' : ''}${h.minutes ? ` · ${h.minutes} min` : ''}</summary>`;
+    const ents = L.entries || [];
+    if (!ents.length) html += `<p class="muted">No sets logged for this one.</p>`;
+    else html += `<p>${ents.map(e => e.sets ? `<b>${esc(e.name)}</b>: ${esc(fmtSets(e.sets, e.ex))}${e.unit && e.sets.some(s => s.w) ? ` <span class="muted">(${esc(e.unit)})</span>` : ''}` : `<b>${esc(e.name)}</b>: ${e.min} min`).join('<br>')}</p>`;
+    html += `</details>`;
+  });
+  if (days.length > logShown) html += `<button class="skip" onclick="logShown+=10;renderProgress()">Show more</button>`;
+  // per-exercise progress
+  const prog = {};
+  days.slice().reverse().forEach(d => ((S.history[d].log || {}).entries || []).forEach(e => {
+    if (!e.sets || !e.sets.length) return;
+    const top = e.sets.reduce((a, s) => (s.w || 0) > (a.w || 0) || ((s.w || 0) === (a.w || 0) && s.r > a.r) ? s : a, e.sets[0]);
+    const p = prog[e.ex] || (prog[e.ex] = { name: e.name, first: top, last: top, n: 0 });
+    p.last = top; p.n++;
+  }));
+  const keys = Object.keys(prog);
+  if (keys.length) {
+    html += `<div class="eyebrow" style="margin:14px 0 6px">Best set: first → latest</div>`;
+    html += keys.map(k => { const p = prog[k], f = s => s.w ? `${s.w}×${s.r}` : `${s.r}`; return `<div class="goal-row" style="margin:0;padding:6px 0;border-bottom:1px dashed var(--rule2)"><span style="color:var(--ink2)">${esc(p.name)}</span><span>${f(p.first)} → <b style="color:var(--ink)">${f(p.last)}</b> · ${p.n}×</span></div>`; }).join('');
+  }
+  html += `<button class="sbtn light" style="margin-top:12px" onclick="exportCSV()">Export log (CSV)</button></div>`;
+  return html;
+}
+function exportCSV() {
+  const rows = [['date', 'workout', 'mode', 'exercise', 'set', 'weight_lb', 'reps_or_secs', 'unit', 'minutes']];
+  Object.keys(S.history).filter(d => S.history[d].done).sort().forEach(d => {
+    const h = S.history[d], L = h.log || {}, title = L.title || (h.day != null ? DAYS[h.day].title : 'Workout');
+    const ents = L.entries || [];
+    if (!ents.length) rows.push([d, title, h.mode || '', '', '', '', '', '', h.minutes || '']);
+    ents.forEach(e => {
+      if (e.sets) e.sets.forEach((s, i) => rows.push([d, title, h.mode || '', e.name, i + 1, s.w || '', s.r, e.unit || '', '']));
+      else rows.push([d, title, h.mode || '', e.name, '', '', '', '', e.min]);
+    });
+  });
+  const csv = rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `showup-log-${today()}.csv`; a.click();
 }
 function curveSvg(cur) {
   const W = 320, H = 90, maxX = 110;
@@ -841,8 +1006,10 @@ function renderSettings() {
       <option value="auto" ${S.settings.stage === 'auto' ? 'selected' : ''}>Automatic (recommended)</option>
       ${[1, 2, 3, 4].map(n => `<option value="${n}" ${S.settings.stage == n ? 'selected' : ''}>Stage ${n}: ${STAGES[n - 1].name}</option>`).join('')}
     </select>
-    <label class="f" for="goal">Streak goal</label>
-    <select id="goal" onchange="S.goal=+this.value;save()">${[7, 14, 30, 66, 100, 365].map(n => `<option ${S.goal === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <label class="f" for="wtarget">Workouts per week to keep the streak</label>
+    <select id="wtarget" onchange="S.settings.weeklyTarget=+this.value;save()">${[2, 3, 4, 5, 6, 7].map(n => `<option ${weeklyTarget() === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <label class="f" for="goal">Streak goal (weeks)</label>
+    <select id="goal" onchange="S.goalWeeks=+this.value;save()">${[4, 8, 12, 26, 52].map(n => `<option ${(S.goalWeeks || 4) === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
   </div>
   <div class="card"><h3>💍 Oura</h3>
     ${tk ? `<div class="small" style="color:var(--go)">Connected · reconnect by ${shortDate(dkey(new Date(tk.expires)))}</div>` : `<div class="small muted">Not connected.</div>`}
@@ -920,7 +1087,7 @@ async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('
 function startWorkout() {
   const t = today(), si = stageInfo(t);
   W = buildWorkout(t, si.stage, todayMode || defaultMode(t));
-  W.i = 0; W.setsDone = 0; W.timer = null; W.completed = 0; W.checks = {};
+  W.i = 0; W.setsDone = 0; W.timer = null; W.completed = 0; W.checks = {}; W.log = {}; W.timed = {}; W.startedAt = Date.now(); W.curR = null;
   beep(660, 60); keepAwake();
   document.getElementById('ov-workout').classList.add('show');
   renderStep();
@@ -931,16 +1098,16 @@ const WKEY = 'showup_workout';
 function persistW() {
   try {
     if (!W) { localStorage.removeItem(WKEY); return; }
-    localStorage.setItem(WKEY, JSON.stringify({ k: W.k, stage: W.stage, mode: W.mode, i: W.i, setsDone: W.setsDone, timer: W.timer, completed: W.completed, checks: W.checks, restEndsAt: W.restEndsAt || 0, savedAt: Date.now() }));
+    localStorage.setItem(WKEY, JSON.stringify({ k: W.k, di: W.di, stage: W.stage, mode: W.mode, i: W.i, setsDone: W.setsDone, timer: W.timer, completed: W.completed, checks: W.checks, log: W.log, timed: W.timed, startedAt: W.startedAt, curR: W.curR, restEndsAt: W.restEndsAt || 0, savedAt: Date.now() }));
   } catch (e) {}
 }
 function resumeWorkout() {
   let o; try { o = JSON.parse(localStorage.getItem(WKEY)); } catch (e) {}
   if (!o) return false;
   const t = today();
-  if (o.k !== t || (S.history[t] && S.history[t].done) || Date.now() - o.savedAt > 4 * 3600e3) { localStorage.removeItem(WKEY); return false; }
-  W = buildWorkout(t, o.stage, o.mode);
-  Object.assign(W, { i: Math.min(o.i, W.steps.length - 1), setsDone: o.setsDone || 0, timer: o.timer, completed: o.completed || 0, checks: o.checks || {}, restEndsAt: 0 });
+  if (o.k !== t || Date.now() - o.savedAt > 4 * 3600e3) { localStorage.removeItem(WKEY); return false; }
+  W = buildWorkout(t, o.stage, o.mode, o.di);
+  Object.assign(W, { i: Math.min(o.i, W.steps.length - 1), setsDone: o.setsDone || 0, timer: o.timer, completed: o.completed || 0, checks: o.checks || {}, log: o.log || {}, timed: o.timed || {}, startedAt: o.startedAt || Date.now(), curR: o.curR, restEndsAt: 0 });
   todayMode = o.mode;
   document.getElementById('ov-workout').classList.add('show');
   keepAwake();
@@ -957,15 +1124,26 @@ function renderStep() {
   let body = '';
   if (x.type === 'sets') {
     const e = EX[x.ex], w = e.bw ? null : (S.weights[x.ex] ?? suggestWeight(x.ex, W.stage));
-    body = `<div class="eyebrow">Exercise ${W.i + 1} of ${W.steps.length}</div>
+    const u = repUnit(x.reps), done = (W.log[x.ex] || []);
+    if (W.curR == null) W.curR = repNum(x.reps);
+    const last = lastLog(x.ex, W.k);
+    const top = repTop(x.reps);
+    const hint = last && !e.bw && last.sets.length >= x.sets && last.sets.every(z => z.r >= top) && last.sets.every(z => z.w >= (w || 0)) ? ' · hit the top last time, try +5 lb' : '';
+    body = `<div class="eyebrow">Exercise ${W.i + 1} of ${W.steps.length}${e.gear ? ' · ' + esc(e.gear) : ''}</div>
       <div class="exname">${esc(e.name)}</div>
-      <div class="cue">${esc(e.cue)}${e.link ? ` <a href="${e.link}" target="_blank" rel="noopener">Watch video ↗</a>` : ''}</div>
-      ${e.bw ? '' : `<div class="wt"><button onclick="adjW(-5)">−5</button><div class="val" id="wval">${w ?? '—'} <small>lb</small></div><button onclick="adjW(5)">+5</button></div>
-      <div class="oldlog">${e.w ? `Old log: ${e.w} lb${e.setting ? ' · ' + e.setting : ''}${W.stage <= 2 && S.weights[x.ex] == null ? ' · starting ~80% to ease back in' : ''}` : 'Pick a weight you could lift 3 more times.'}</div>`}
-      <div class="rx" style="text-align:center">Set ${Math.min(W.setsDone + 1, x.sets)} of ${x.sets} · ${esc(x.reps)} reps</div>
+      <details class="how" ${W.setsDone === 0 ? 'open' : ''}><summary>How to do it</summary>
+        <ol>${(e.how || []).map(h => `<li>${esc(h)}</li>`).join('')}</ol>
+        ${e.back ? `<div class="backcue">🛡️ ${esc(e.back)}</div>` : ''}
+        ${e.link ? `<a href="${e.link}" target="_blank" rel="noopener">Watch video ↗</a>` : ''}
+      </details>
+      <div class="rx" style="text-align:center">Set ${Math.min(W.setsDone + 1, x.sets)} of ${x.sets} · target ${esc(x.reps)}${/^[\d–\-\s]+$/.test(x.reps) ? ' reps' : ''}</div>
+      ${e.bw ? '' : `<div class="wt"><button onclick="adjW(-5)">−5</button><div class="val" id="wval">${w ?? 0} <small>${esc(e.unit || 'lb')}</small></div><button onclick="adjW(5)">+5</button></div>`}
+      <div class="wt"><button onclick="adjR(-1)">−</button><div class="val" id="rval">${W.curR} <small>${u}</small></div><button onclick="adjR(1)">+</button></div>
+      <div class="oldlog">${last ? `Last time (${shortDate(last.day)}): ${esc(fmtSets(last.sets, x.ex))}${hint}` : e.bw ? 'Log what you actually did.' : (e.old && S.weights[x.ex] == null && W.stage <= 2 ? `Old log ${e.w} lb, starting ~80% to ease back in` : (w ? 'Starting weight from your notes. Adjust if it feels off.' : 'Pick a weight you could lift 3 more times.'))}</div>
       <div class="sets">${Array.from({ length: x.sets }, (_, i) => `<i class="${i < W.setsDone ? 'on' : ''}"></i>`).join('')}</div>
+      ${done.length ? `<div class="sub">Logged: ${esc(fmtSets(done, x.ex))}</div>` : ''}
       <div class="spacer"></div>
-      <button class="btn go" onclick="setDone()">Set done</button>
+      <button class="btn go" onclick="setDone()">Log set ${Math.min(W.setsDone + 1, x.sets)}</button>
       <button class="skip" onclick="nextStep()">Skip this exercise</button>`;
   } else if (x.type === 'timer') {
     if (!W.timer) W.timer = { total: x.minutes * 60, left: x.minutes * 60, running: false, endsAt: 0 };
@@ -1022,12 +1200,20 @@ function buildPhases(x) {
 function adjW(d) {
   const x = W.steps[W.i], cur = S.weights[x.ex] ?? suggestWeight(x.ex, W.stage) ?? 0;
   S.weights[x.ex] = Math.max(0, cur + d); save();
-  document.getElementById('wval').innerHTML = `${S.weights[x.ex]} <small>lb</small>`;
+  document.getElementById('wval').innerHTML = `${S.weights[x.ex]} <small>${esc(EX[x.ex].unit || 'lb')}</small>`;
+}
+function adjR(d) {
+  const x = W.steps[W.i], u = repUnit(x.reps), step = u === 'sec' ? 5 : u === 'm' ? 10 : 1;
+  W.curR = Math.max(0, (W.curR ?? repNum(x.reps)) + d * step); persistW();
+  document.getElementById('rval').innerHTML = `${W.curR} <small>${u}</small>`;
 }
 function setDone() {
-  const x = W.steps[W.i];
+  const x = W.steps[W.i], e = EX[x.ex];
+  const w = e.bw ? 0 : (S.weights[x.ex] ?? suggestWeight(x.ex, W.stage) ?? 0);
+  if (!e.bw && S.weights[x.ex] == null) { S.weights[x.ex] = w; save(); }
+  (W.log[x.ex] = W.log[x.ex] || []).push(e.bw ? { r: W.curR ?? repNum(x.reps) } : { w, r: W.curR ?? repNum(x.reps) });
   W.setsDone++; beep(990, 90);
-  if (W.setsDone >= x.sets) { if (x.ex && S.weights[x.ex] == null) { const w = suggestWeight(x.ex, W.stage); if (w != null) { S.weights[x.ex] = w; save(); } } nextStep(); return; }
+  if (W.setsDone >= x.sets) { nextStep(); return; }
   renderStep(); showRest(x.rest);
 }
 let restTick = null;
@@ -1073,6 +1259,13 @@ function runTick() {
 }
 function nextStep() {
   clearInterval(tick); endRest();
+  const cx = W.steps[W.i];
+  if (cx && cx.type !== 'sets' && cx.type !== 'check') {
+    const T = W.timer; let min = cx.type === 'timer' ? cx.minutes : cx.type === 'flow' ? Math.max(1, Math.round(cx.moves.length * cx.secs / 60)) : Math.round(((cx.warm + cx.cool) * 60 + cx.rounds * (cx.work + cx.rest)) / 60);
+    if (T && T.started) { const total = T.total || (T.phases ? T.phases.reduce((a, p) => a + p.secs, 0) : 0); const left = T.running ? (T.endsAt - Date.now()) / 1000 : (T.left || 0); const doneSecs = T.phases ? T.phases.slice(0, T.p).reduce((a, p) => a + p.secs, 0) + (T.phases[T.p] ? T.phases[T.p].secs - left : 0) : total - left; min = Math.max(1, Math.round(doneSecs / 60)); }
+    W.timed[W.i] = { name: cx.title, min };
+  }
+  W.curR = null;
   W.completed++;
   W.i++; W.setsDone = 0; W.timer = null;
   if (W.i >= W.steps.length) { finishWorkout(); return; }
@@ -1112,20 +1305,40 @@ function finishWorkout(kind) {
   try { wakeLock && wakeLock.release(); } catch (e) {}
   const t = today();
   if (!S.startDate || S.startDate > t) S.startDate = t;
-  const before = stats(t);
+  const before = stats(t), prev = S.history[t] && S.history[t].done ? S.history[t] : null;
   const mode = kind === 'partial' ? 'min' : W ? W.mode : 'planned';
   const base = mode === 'planned' ? 20 : mode === 'travel' ? 15 : 10;
-  const comeback = before.missedYesterday && before.done > 0;
+  const comeback = !prev && before.done > 0 && before.gap >= 4;
   const early = new Date().getHours() < 7, full = mode === 'planned' && kind !== 'partial';
+  // what got logged
+  const entries = [];
+  if (W) W.steps.forEach((x, i) => {
+    if (x.type === 'sets' && W.log[x.ex] && W.log[x.ex].length && !entries.some(e => e.ex === x.ex)) entries.push({ ex: x.ex, name: EX[x.ex].name, unit: EX[x.ex].bw ? 'bodyweight' : (EX[x.ex].unit || 'lb'), target: `${x.sets} × ${x.reps}`, sets: W.log[x.ex] });
+    else if (W.timed[i]) entries.push({ name: W.timed[i].name, min: W.timed[i].min });
+  });
+  const setSteps = W ? W.steps.filter(x => x.type === 'sets') : [];
+  const logged = setSteps.length > 0 && setSteps.every(x => (W.log[x.ex] || []).length >= x.sets);
+  const minutes = W && W.startedAt ? Math.max(1, Math.round((Date.now() - W.startedAt) / 60000)) : null;
+  const dayBonus = !prev && isDone(addDays(t, -1)) ? Math.min(25, (before.dayStreak + 1) * 5) : 0;
   const chest = 5 + Math.floor(Math.random() * 21);
-  const freezeDrop = before.freezes < 2 && Math.random() < 1 / 12;
-  const xp = base * (comeback ? 2 : 1) + (early ? 10 : 0) + (full ? 10 : 0) + chest;
-  S.history[t] = { done: true, mode, stage: W ? W.stage : stageInfo(t).stage, at: new Date().toISOString(), xp, comeback, chest, freezeDrop, quests: { early, full, feel: false } };
+  const freezeDrop = !prev && before.freezes < 2 && Math.random() < 1 / 12;
+  const xp = base * (comeback ? 2 : 1) + (early ? 10 : 0) + (full ? 10 : 0) + (logged ? 5 : 0) + dayBonus + chest;
+  const title = W ? W.D.title : DAYS[dayFor(t)].title;
+  if (prev) { // second workout today: add to the same day
+    prev.xp += xp; prev.minutes = (prev.minutes || 0) + (minutes || 0);
+    prev.log = prev.log || { title: '', entries: [] };
+    prev.log.title = prev.log.title ? prev.log.title + ' + ' + title : title;
+    prev.log.entries = (prev.log.entries || []).concat(entries);
+    prev.quests = Object.assign(prev.quests || {}, { early: prev.quests.early || early, full: prev.quests.full || full, logged: prev.quests.logged || logged });
+  } else {
+    S.history[t] = { done: true, mode, day: W ? W.di : dayFor(t), stage: W ? W.stage : stageInfo(t).stage, at: new Date().toISOString(), minutes, xp, comeback, chest, freezeDrop,
+                     log: { title, entries }, quests: { early, full, logged, feel: false } };
+  }
   save();
   document.getElementById('ov-workout').classList.remove('show');
   W = null;
   const after = stats(t);
-  showFinish({ base, comeback, early, full, chest, freezeDrop, after, before });
+  showFinish({ base, comeback, early, full, logged, dayBonus, chest, freezeDrop, after, before, weekJustHit: !before.weekHit && after.weekHit });
 }
 function showFinish(r) {
   const el = document.getElementById('f-inner');
@@ -1142,19 +1355,21 @@ function showFinish(r) {
 }
 function feel(v) {
   const t = today(), h = S.history[t];
-  h.feel = v; h.quests.feel = true; h.xp += 5; save();
+  if (!h.quests.feel) { h.feel = v; h.quests.feel = true; h.xp += 5; } else h.feel = v; save();
   const r = window._fin, st = stats(t);
   const tip = TIPS[Math.floor(Math.random() * TIPS.length)];
   const el = document.getElementById('f-inner');
   el.innerHTML = `<div class="center">
     <div class="flamebig">🔥</div>
-    <div class="streaknum">${st.streak}</div>
-    <div class="eyebrow">day streak</div>
+    <div class="streaknum">${st.week.cnt}/${st.week.need}</div>
+    <div class="eyebrow">${r.weekJustHit ? `this week · counted! ${st.weekStreak}-week streak` : st.weekHit ? `this week · ${st.weekStreak}-week streak` : 'workouts this week'}</div>
     <div class="tally">
       <div><span>Workout</span><b>+${r.base}</b></div>
       ${r.comeback ? `<div><span>Comeback bonus (2×)</span><b>+${r.base}</b></div>` : ''}
       ${r.early ? '<div><span>Quest: early bird</span><b>+10</b></div>' : ''}
       ${r.full ? '<div><span>Quest: planned session</span><b>+10</b></div>' : ''}
+      ${r.logged ? '<div><span>Quest: every set logged</span><b>+5</b></div>' : ''}
+      ${r.dayBonus ? `<div><span>Days in a row bonus</span><b>+${r.dayBonus}</b></div>` : ''}
       <div><span>Quest: check-in</span><b>+5</b></div>
     </div>
     <div id="chestzone"><div class="small muted">Tap the chest</div><button class="chest" onclick="openChest()">🎁</button></div>
@@ -1166,25 +1381,25 @@ function openChest() {
   const tip = TIPS[Math.floor(Math.random() * TIPS.length)];
   document.getElementById('chestzone').innerHTML = `
     <div style="font-size:56px;margin-top:6px">${r.freezeDrop ? '❄️' : '⚡'}</div>
-    <div class="serif" style="font-size:22px">+${r.chest} XP${r.freezeDrop ? ' and a streak freeze!' : ''}</div>
+    <div class="serif" style="font-size:22px">+${r.chest} XP${r.freezeDrop ? ' and a week freeze!' : ''}</div>
     <div class="tip">${esc(tip)}</div>
     <button class="btn primary" style="margin-top:8px" onclick="afterChest()">Continue</button>`;
   confetti(r.freezeDrop ? 140 : 40);
 }
 function afterChest() {
-  const st = stats();
-  const m = MILESTONES.filter(x => st.streak >= x && !S.seenMilestones.includes(x)).pop();
+  const st = stats(); S.seenWeekMilestones = S.seenWeekMilestones || [];
+  const m = WEEK_MILESTONES.filter(x => st.weekStreak >= x && !S.seenWeekMilestones.includes(x)).pop();
   if (m) {
-    MILESTONES.filter(x => x <= st.streak).forEach(x => { if (!S.seenMilestones.includes(x)) S.seenMilestones.push(x); });
+    WEEK_MILESTONES.filter(x => x <= st.weekStreak).forEach(x => { if (!S.seenWeekMilestones.includes(x)) S.seenWeekMilestones.push(x); });
+    const goal = S.goalWeeks || 4, goalHit = st.weekStreak >= goal;
+    const nextGoal = [4, 8, 12, 26, 52].find(x => x > goal) || goal;
     save();
-    const goalHit = st.streak >= S.goal;
-    const nextGoal = [7, 14, 30, 66, 100, 365].find(x => x > S.goal) || S.goal;
     document.getElementById('f-inner').innerHTML = `<div class="center" style="margin-top:40px">
       <div class="flamebig">🏆</div>
-      <h2 class="serif" style="font-weight:500;font-size:30px;margin-top:12px">${m}-day streak!</h2>
+      <h2 class="serif" style="font-weight:500;font-size:30px;margin-top:12px">${m}-week streak!</h2>
       <div class="muted" style="margin-top:8px">${milestoneLine(m)}</div>
-      ${goalHit && nextGoal !== S.goal ? `<div class="card" style="margin-top:22px;text-align:left"><h3>Goal reached. Commit to ${nextGoal}?</h3>
-        <button class="btn primary" onclick="S.goal=${nextGoal};save();closeFinish()">Commit to ${nextGoal} days</button></div>` : `<button class="btn primary" style="margin-top:26px" onclick="closeFinish()">Keep going</button>`}
+      ${goalHit && nextGoal !== goal ? `<div class="card" style="margin-top:22px;text-align:left"><h3>Goal reached. Commit to ${nextGoal} weeks?</h3>
+        <button class="btn primary" onclick="S.goalWeeks=${nextGoal};save();closeFinish()">Commit to ${nextGoal} weeks</button></div>` : `<button class="btn primary" style="margin-top:26px" onclick="closeFinish()">Keep going</button>`}
     </div>`;
     confetti(220);
     return;
@@ -1192,11 +1407,11 @@ function afterChest() {
   document.getElementById('f-inner').innerHTML = `<div class="center" style="margin-top:60px">
     <div style="font-size:64px">🚿</div>
     <h2 class="serif" style="font-weight:500;font-size:26px;margin-top:10px">Shower's next. Then coffee.</h2>
-    <div class="muted" style="margin-top:8px">See you tomorrow after you brush your teeth.</div>
+    <div class="muted" style="margin-top:8px">${st.weekHit ? 'This week is counted. Anything else is a bonus.' : `${st.week.need - st.week.cnt} more this week. See you after you brush your teeth.`}</div>
     <button class="btn primary" style="margin-top:28px" onclick="closeFinish()">Done</button></div>`;
 }
 function milestoneLine(m) {
-  return ({ 3: 'Three in a row. The hardest part is behind you.', 7: 'A full week. People who hit 7 days are far more likely to keep going.', 14: 'Two weeks. This is turning into who you are.', 30: 'A month of mornings.', 50: 'Fifty. Most people never get here.', 66: '66 days: about how long a habit takes to become automatic.', 100: 'Triple digits.', 150: 'One hundred fifty mornings.', 200: 'Two hundred.', 365: 'A full year. Legendary.' })[m] || '';
+  return ({ 1: 'First week on target. The hardest part is behind you.', 2: 'Two weeks in a row. It\'s starting to stick.', 4: 'A full month of showing up.', 8: 'Two months. Habits are forming right about now.', 12: 'Three months. This is who you are now.', 26: 'Half a year.', 52: 'A full year. Legendary.' })[m] || '';
 }
 function closeFinish() { document.getElementById('ov-finish').classList.remove('show'); todayMode = null; render(); }
 function logYesterday() {
@@ -1220,11 +1435,23 @@ function onboard() {
       <h3 style="margin-top:6px;font-size:19px">After I brush my teeth, I put on gym clothes and go down to the gym.</h3>
       <div class="small muted">Then shower, then coffee. Start with 10–15 minutes and ramp toward your full plan only once the habit holds.</div>
     </div>
-    <div class="small muted" style="margin:6px 2px 12px">Commit to a streak goal:</div>
-    <button class="btn primary" onclick="commit(7)">I commit to 7 days</button>
-    <div class="alt"><button onclick="commit(14)">14 days</button><button onclick="commit(30)">30 days</button></div>
+    <div class="small muted" style="margin:6px 2px 12px">3 workouts a week keeps your streak. Commit to a goal:</div>
+    <button class="btn primary" onclick="commit(4)">I commit to 4 weeks</button>
+    <div class="alt"><button onclick="commit(8)">8 weeks</button><button onclick="commit(12)">12 weeks</button></div>
     <button class="skip" style="display:block;margin:14px auto 0" onclick="restoreSheet()">Restore from GitHub backup</button>
   </div>`;
+}
+function whatsNew() {
+  S.seenV2 = true; save();
+  const st = stats();
+  sheet(`<h3>Show Up got an update</h3>
+    <div class="small" style="color:var(--ink2);white-space:pre-line">• <b>Weekly streak:</b> 3 workouts a week, any days. Training days in a row earn bonus XP.
+• <b>Rafter equipment:</b> every exercise matches what the gym has. Tuesday is now Back &amp; Core.
+• <b>How-to steps</b> on every exercise, with back-safe cues.
+• <b>Log weight and reps</b> for each set. See it under Progress → Workout log.
+• <b>Swap workout</b> any day, plus a weekly joint check.</div>
+    <div class="small muted" style="margin-top:10px">Your streak carried over: ${st.weekStreak}-week streak${st.freezes < 1 ? '' : `, ${st.freezes} freeze${st.freezes === 1 ? '' : 's'} left`}.</div>
+    <button class="btn primary" onclick="closeSheet()">Got it</button>`);
 }
 function restoreSheet() {
   sheet(`<h3>Restore from backup</h3>
@@ -1242,7 +1469,7 @@ async function doRestore() {
 }
 function commit(n) {
   // Committing late in the evening? Start tomorrow so tonight doesn't count as a miss.
-  S.goal = n; S.startDate = S.startDate || (new Date().getHours() >= 18 ? addDays(today(), 1) : today()); save();
+  S.goalWeeks = n; S.startDate = S.startDate || (new Date().getHours() >= 18 ? addDays(today(), 1) : today()); save();
   document.getElementById('ov-onboard').classList.remove('show');
   confetti(80); render();
 }
@@ -1290,9 +1517,10 @@ handleOuraRedirect();
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 if (syncOn()) pullSync(false);
 if (S.modeOverride && !S.modeOverride[today()]) { S.modeOverride = {}; save(); }
+if (S.dayOverride && Object.keys(S.dayOverride).length && S.dayOverride[today()] == null) { S.dayOverride = {}; save(); }
 render();
 if (!S.startDate) onboard();
-else resumeWorkout();
+else if (!resumeWorkout() && !S.seenV2) setTimeout(whatsNew, 400);
 ouraRefresh(false);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
