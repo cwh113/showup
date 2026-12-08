@@ -424,7 +424,7 @@ function ingestHealth(H) {
   if (H.samples) {
     const by = { weight: [], bodyfat: [], lean: [] };
     String(H.samples).split(/[;\n]/).forEach(e => {
-      const bar = e.indexOf('|'); if (bar < 0) return;
+      const bar = e.indexOf('|'); if (bar < 0) { if (e.includes('=')) by.weight.push(e); return; } // unlabeled → weight
       const type = e.slice(0, bar).toLowerCase(), rest = e.slice(bar + 1);
       const key = /fat/.test(type) ? 'bodyfat' : /lean/.test(type) ? 'lean' : /weight|mass/.test(type) ? 'weight' : null;
       if (key) by[key].push(rest);
@@ -1343,7 +1343,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796738479';
+const APP_VERSION = '1796739706';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
