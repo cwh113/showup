@@ -320,7 +320,6 @@ function editDay(k, fn) { const d = JSON.parse(JSON.stringify(dayLog(k))); fn(d)
 const DEFAULT_CFG = {
   targets: { weight: 165, bodyfat: 15, lean: 140, onset: '21:00', wake: '05:00', wakeGrace: 30, sessions: 3, protein: 130, water: 3000 },
   waterCheckpoints: [['10:00', 1000], ['15:00', 2000], ['19:00', 3000]],
-  proteinPresets: [['Shake', 31], ['3 eggs', 18], ['+10', 10], ['+25', 25]],
   checklist: [
     { id: 'wake', label: 'Up on time', auto: 'wake' },
     { id: 'stack', label: 'Morning stack + shake' },
@@ -507,7 +506,7 @@ function rhythmScore(k = today()) {
 const trainingScore = (k = today()) => Math.round(clamp(sessionsInWeek(weekStart(k)) / T().sessions, 0, 1) * 100);
 function fuelScore(k = today()) {
   const d = dayLog(k), t = T();
-  return Math.round(clamp(d.water / t.water, 0, 1) * 40 + clamp(d.protein / t.protein, 0, 1) * 40 + (chk('stack', k) ? 20 : 0));
+  return Math.round(clamp(d.water / t.water, 0, 1) * 70 + (chk('stack', k) ? 30 : 0)); // food is logged in Oura
 }
 function autoCheck(id, k = today()) {
   if (id === 'showup') return sessionOn(k);
@@ -566,12 +565,11 @@ function nudge() {
   const k = today(), d = dayLog(k), m = nowMin(), t = T();
   if (!ghToken()) return 'Connect your data in Settings to fill in the dashboard.';
   if (m >= hm('19:00')) return m >= hm('20:15') ? 'Bed by 8:30 and read. If you\'re awake after 20 minutes, get up and read somewhere dim.' : 'Fluids are off. Magnesium, journal your open loops, then bed by 8:30.';
-  if (!chk('stack') && m < hm('12:00')) return 'Morning stack + shake is still open. That covers breakfast and 31 g of protein.';
+  if (!chk('stack') && m < hm('12:00')) return 'Morning stack + shake is still open.';
   for (const [tm, ml] of cfg().waterCheckpoints || []) if (m < hm(tm) && d.water < ml) return `${((ml - d.water) / 1000).toFixed(1)} L to go to reach ${ml / 1000} L by ${clockFromNight(nightMin(hm(tm))).replace(':00', '')}.`;
   if (!chk('lunch') && m >= hm('11:15') && m < hm('14:00')) return 'Lunch block: leftovers, a Chipotle bowl with double meat, or the desk-drawer shake.';
   const ws = weekStart(k), done = sessionsInWeek(ws), left = 7 - daysBetween(ws, k);
   if (done < t.sessions && t.sessions - done >= left) return `${t.sessions - done} Show Up session${t.sessions - done > 1 ? 's' : ''} left this week, and ${left} day${left > 1 ? 's' : ''} to fit ${t.sessions - done > 1 ? 'them' : 'it'} in. The 5-minute version counts.`;
-  if (d.protein < t.protein * 0.6 && m >= hm('15:00')) return `${t.protein - d.protein} g of protein to go. Cook extra protein at dinner for tomorrow's lunch.`;
   return 'You\'re on track today. Keep it boring.';
 }
 function renderToday() {
@@ -626,11 +624,6 @@ function renderToday() {
     ${(cfg().waterCheckpoints || []).map(([tm, ml]) => `<div class="tick ${d.water >= ml ? 'hit' : ''}" style="left:${ml / t.water * 100 / 1.1}%"><span>${ml / 1000} L · ${clockFromNight(nightMin(hm(tm))).replace(':00', '')}</span></div>`).join('')}</div>
     <div class="between"><span class="tiny dim">Yeti Rambler holds about ${cfg().bottleMl || 750} mL</span><button class="tiny dim" onclick="addWater(-250)">Undo 250</button></div></div>`;
 
-  // Protein
-  h += `<div class="card"><div class="between"><div><div class="eyebrow" style="color:var(--fuel)">Protein</div><div class="big num" style="margin-top:6px">${d.protein}<span class="unit">/ ${t.protein} g</span></div></div>
-    <div style="width:56px;height:56px;position:relative">${miniRing(d.protein / t.protein, 'var(--fuel)')}</div></div>
-    <div class="btns" style="margin-top:14px">${(cfg().proteinPresets || []).map(([l, g]) => `<button class="sbtn" onclick="addProtein(${g},'${esc(l)}')">${esc(l)}${/^\+/.test(l) ? '<span class="dim"> g</span>' : `<span class="dim"> ${g}g</span>`}</button>`).join('')}
-    <button class="sbtn ghost" onclick="addProtein(-${(dayLog().lastAdd || 10)},'undo')">Undo</button></div></div>`;
 
   // Body
   const lb = latestBody();
@@ -668,7 +661,6 @@ function toggleCheck(id) {
   render();
 }
 function addWater(ml) { editDay(today(), d => { d.water = Math.max(0, d.water + ml); }); render(); }
-function addProtein(g, l) { editDay(today(), d => { d.protein = Math.max(0, d.protein + g); if (g > 0) d.lastAdd = g; }); render(); }
 
 /* ─────────── TRENDS ─────────── */
 let trendRange = { body: '90', bodyField: 'w' };
@@ -731,7 +723,7 @@ function renderTrends(focus) {
   }
 
   // Habit heat map
-  const rows = [['Water', d => dayLog(d).water >= t.water, 'var(--water)'], ['Protein', d => dayLog(d).protein >= t.protein * .9, 'var(--fuel)'],
+  const rows = [['Water', d => dayLog(d).water >= t.water, 'var(--water)'],
     ['Stack', d => chk('stack', d), 'var(--fuel)'], ['Session', d => sessionOn(d), 'var(--train)'], ['Up on time', d => chk('wake', d), 'var(--rhythm)']];
   const extra = (cfg().checklist || []).filter(i => !['stack', 'train', 'wake'].includes(i.id)).map(i => [i.short || i.label, d => isChecked(i, d), 'var(--t1)']);
   h += `<div class="card"><div class="cardhead"><h2>Consistency</h2><span class="tiny dim">last 21 days</span></div><div class="heat">`;
@@ -854,7 +846,7 @@ function scorecard() {
   const t = T(), k = today(), nn = recentNights(30);
   let sess = 0; for (let i = 1; i <= 4; i++) sess += sessionsInWeek(addDays(weekStart(k), -7 * i));
   const logged = Object.keys(S.logs).filter(d => d >= addDays(k, -29) && d < k);
-  const prot = avg(logged.map(d => S.logs[d].protein).filter(v => v > 0)), wat = avg(logged.map(d => S.logs[d].water).filter(v => v > 0));
+  const wat = avg(logged.map(d => S.logs[d].water).filter(v => v > 0));
   const base = (S.seed && S.seed.baseline) || {};
   const rows = [
     ['Weight', fmt(bodyAvg('w', k, 30)) + ' lb', base.weight, `→ ${t.weight}`],
@@ -863,7 +855,6 @@ function scorecard() {
     ['Asleep (avg)', nn.length ? clockFromNight(avg(nn.map(n => n.onset))) : '–', base.onset, clockFromNight(nightMin(hm(t.onset)))],
     ['Up (avg)', nn.length ? clockFromNight(avg(nn.map(n => n.wake))) : '–', base.wake, clockFromNight(nightMin(hm(t.wake)))],
     ['Workouts / wk', fmt(sess / 4, 1), base.sessions, `${t.sessions}+`],
-    ['Protein / day', prot ? Math.round(prot) + ' g' : '–', base.protein, `${t.protein} g`],
     ['Water / day', wat ? (wat / 1000).toFixed(1) + ' L' : '–', base.water, `${t.water / 1000} L`]
   ];
   return `<div class="card"><div class="cardhead"><h2>Monthly scorecard</h2><span class="tiny dim">last 30 days</span></div><table class="num"><tr><th>Metric</th><th>${esc(base.label || 'Start')}</th><th>Now</th><th>Target</th></tr>
@@ -1244,7 +1235,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796736037';
+const APP_VERSION = '1796736607';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
