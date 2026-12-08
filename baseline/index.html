@@ -1230,7 +1230,14 @@ handleOuraRedirect();
 render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshAll(false); else if (syncTimer) pushState(); });
+// Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
+const APP_VERSION = '1796735694';
+async function checkUpdate() {
+  try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
+  return false;
+}
+document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible') { if (!(await checkUpdate())) refreshAll(false); } else if (syncTimer) pushState(); });
+checkUpdate();
 setInterval(() => { if (document.visibilityState === 'visible' && tab === 'today') render(); }, 60000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
 </script>
