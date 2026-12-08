@@ -583,16 +583,20 @@ function renderToday() {
       <div class="tiny dim" style="margin-top:12px">Targets: asleep by ${clockFromNight(nightMin(hm(t.onset)))}, up at ${clockFromNight(nightMin(hm(t.wake)))}${ss ? ` · Sleep score ${ss}` : ''}</div></div>`;
   } else if (ouraToken()) h += `<div class="card"><h2>Last night</h2><div class="empty">No sleep from Oura yet today. Open the Oura app so the ring syncs.</div></div>`;
 
-  // Checklist
+  // Routine: progress + what's next (the full list lives on the Routine tab)
   const rAll = rHabits(), rN = rAll.filter(x => rDone(x, k)).length;
-  h += `<div class="card"><div class="cardhead"><h2>Daily habits</h2><span class="tiny dim">${(cfg().checklist || []).filter(i => isChecked(i)).length}/${(cfg().checklist || []).length}</span></div>`;
-  (cfg().checklist || []).forEach(it => {
-    const a = it.auto ? autoCheck(it.auto, k) : null, on = isChecked(it, k);
-    const tag = a === true ? (it.auto === 'showup' ? 'Show Up' : 'Oura') : it.time || '';
-    h += `<button class="check ${on ? 'on' : ''} ${a === true ? 'auto' : ''}" onclick="toggleCheck('${it.id}')"><span class="box">${ICON_CHECK}</span><span class="lbl">${esc(it.label)}</span><span class="tag">${esc(tag)}</span></button>`;
-  });
-  if (rAll.length) h += `<button class="between" style="width:100%;border-top:1px solid var(--line);padding:12px 2px 0;margin-top:2px" onclick="rMode='today';rDate=null;go('routine')"><span class="small muted">Full routine</span><span class="row small"><span class="num muted">${rN}/${rAll.length}</span><span class="pbar" style="width:70px;flex:none"><div style="width:${rN / rAll.length * 100}%"></div></span><span class="dim">›</span></span></button>`;
-  h += `</div>`;
+  if (rAll.length) {
+    const mins = nowMin(), sec = mins < hm('11:00') ? 'morning' : mins < hm('17:00') ? 'midday' : 'evening';
+    const open = x => !rDone(x, k) && rState(x, k) !== 'skipped';
+    const next = [...rAll.filter(x => x.section === sec && open(x)), ...rAll.filter(x => x.section !== sec && open(x))].slice(0, 3);
+    h += `<div class="card"><div class="cardhead"><h2>Routine</h2><span class="tiny dim num">${rN}/${rAll.length}</span></div>
+      <div class="pbar" style="margin-bottom:6px"><div style="width:${rN / rAll.length * 100}%"></div></div>`;
+    if (next.length) {
+      h += `<div class="eyebrow" style="margin:12px 0 2px">Up next</div>`;
+      next.forEach(x => { h += `<button class="check" onclick="quickToggle('${x.id}')"><span class="box">${ICON_CHECK}</span><span class="lbl">${esc(x.title)}</span><span class="tag">${esc(x.section)}</span></button>`; });
+    } else h += `<div class="small muted" style="margin-top:12px">Routine complete for today.</div>`;
+    h += `<button class="between" style="width:100%;border-top:1px solid var(--line);padding:12px 2px 0;margin-top:4px" onclick="rMode='today';rDate=null;go('routine')"><span class="small muted">Full routine</span><span class="dim">›</span></button></div>`;
+  }
 
   // Water
   const wPct = clamp(d.water / t.water, 0, 1.1) * 100 / 1.1;
@@ -926,6 +930,7 @@ function rToggle(id) {
   if (navigator.vibrate) navigator.vibrate(8);
   render();
 }
+function quickToggle(id) { rDate = null; rToggle(id); }
 function rReset() { if (!confirm('Reset all habits for this day?')) return; const k = rDate || today(); S.rdays[k] = { t: Date.now() }; save(); render(); }
 
 /* bottom sheets (skip reason, time, habit editor) */
