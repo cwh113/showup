@@ -120,9 +120,18 @@ function dueNudges(S, su, health, now) {
     const bar = e.indexOf('|'); if (bar < 0) return; const type = e.slice(0, bar).trim().toLowerCase(); if (/weight|fat|lean/.test(type)) return;
     const ds = e.slice(bar + 1, e.lastIndexOf('=')).trim(), md = ds.match(/^([A-Za-z]{3})[a-z]* (\d{1,2}), (\d{4})/);
     const day = md ? `${md[3]}-${pad(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(md[1]) + 1)}-${pad(md[2])}` : ds.slice(0, 10);
-    hk[day] = Object.assign({}, hk[day], { [type]: 1 });
+    const v = parseFloat(e.slice(e.lastIndexOf('=') + 1).replace(/,/g, '')); hk[day] = Object.assign({}, hk[day]);
+    hk[day][type] = [].concat(Array.isArray(hk[day][type]) ? hk[day][type] : hk[day][type] != null ? [hk[day][type]] : [], [v]);
   });
-  const autoDone = h => h.auto === 'showup' ? sessionOn(k) : h.auto === 'weigh' ? !!(body[k] && body[k].w != null) : h.auto === 'health' ? !!(hk[k] && hk[k][String(h.healthType || '').toLowerCase()] != null) : false;
+  // "Magnesium 240" → an entry within ±10% of 240 that day (so the multivitamin's magnesium doesn't count); "Biotin" → any entry
+  const healthMatch = rule => {
+    const mm = String(rule || '').trim().match(/^(.*?)(?:\s+([\d.,]+)\s*(?:mcg|mg|g|iu|µg)?)?$/i); if (!mm || !mm[1]) return false;
+    let vals = hk[k] && hk[k][mm[1].trim().toLowerCase()]; if (vals == null) return false; if (!Array.isArray(vals)) vals = [vals];
+    if (!mm[2]) return vals.length > 0; const want = parseFloat(mm[2].replace(/,/g, '')); return vals.some(v => Math.abs(v - want) <= Math.max(0.1 * want, 0.5));
+  };
+  const itemAuto = i => !!(i.healthType && healthMatch(i.healthType));
+  const autoDone = h => h.auto === 'showup' ? sessionOn(k) : h.auto === 'weigh' ? !!(body[k] && body[k].w != null) : h.auto === 'health' ? healthMatch(h.healthType)
+    : !!(h.items && h.items.some(itemAuto) && h.items.every(i => (rday[h.id + '__items'] || {})[i.id] || itemAuto(i)));
   const done = h => rday[h.id] === true || autoDone(h);
   const open = h => !done(h) && rday[h.id] !== 'skipped';
   const linked = id => habits.filter(h => h.link === id);
@@ -133,7 +142,7 @@ function dueNudges(S, su, health, now) {
   // Morning stack
   const stack = habits.find(h => h.link === 'stack' && h.items && h.items.length) || habits.find(h => h.link === 'stack');
   if (stack && !chk('stack')) {
-    const taken = rday[stack.id + '__items'] || {}, left = done(stack) ? [] : (stack.items || []).filter(i => !taken[i.id]).map(i => i.name);
+    const taken = rday[stack.id + '__items'] || {}, left = done(stack) ? [] : (stack.items || []).filter(i => !taken[i.id] && !itemAuto(i)).map(i => i.name);
     add('stack', 'Morning stack', left.length ? `Still to take: ${left.slice(0, 5).join(', ')}${left.length > 5 ? '…' : ''}` : 'Morning stack + shake still open.', hm('08:30'), hm('11:00'));
   }
   // Water checkpoints (the last one becomes a "before the 7 pm cutoff" warning)

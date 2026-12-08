@@ -200,7 +200,7 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--ca
 .ri.sk .box::after{content:'';width:8px;height:2px;border-radius:1px;background:var(--t3)}
 .ri.sk .nm{color:var(--t3);font-style:italic}
 .ri .ds{color:var(--t3);font-size:12.5px;white-space:nowrap;padding-right:2px}
-.irow{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.irow{display:flex;gap:6px;margin-bottom:12px;align-items:center;flex-wrap:wrap}
 .irow input{padding:9px 10px}
 .irow .ds{width:36%;flex:none}
 .chk{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px}
@@ -413,6 +413,15 @@ async function pullAll(announce) {
 
 /* ─────────── Apple Health (health.json from the Shortcut) ─────────── */
 // Each field is "ISO-date=value;ISO-date=value;…" (built by the Shortcut's Repeat loop).
+function parseOne(p) { const s = parseSeries(p); const d = Object.keys(s)[0]; return d ? { day: d, v: s[d] } : null; }
+// "Magnesium 240" → a Magnesium entry within ±10% of 240 that day; "Biotin" → any Biotin entry.
+function healthMatch(rule, k) {
+  const m = String(rule || '').trim().match(/^(.*?)(?:\s+([\d.,]+)\s*(?:mcg|mg|g|iu|µg)?)?$/i); if (!m || !m[1]) return false;
+  let vals = S.hk && S.hk[k] && S.hk[k][m[1].trim().toLowerCase()]; if (vals == null) return false; if (!Array.isArray(vals)) vals = [vals];
+  if (!m[2]) return vals.length > 0;
+  const want = parseFloat(m[2].replace(/,/g, '')); return vals.some(v => Math.abs(v - want) <= Math.max(0.1 * want, 0.5));
+}
+const itemAuto = (i, k) => !!(i.healthType && healthMatch(i.healthType, k));
 function parseSeries(str) {
   const by = {};
   String(str || '').split(/[;\n]/).forEach(p => {
@@ -430,14 +439,15 @@ function parseSeries(str) {
 function ingestHealth(H) {
   // Newer shortcut format: one list, each entry "Type|ISO-date=value" (Weight, Body Fat Percentage, Lean Body Mass).
   if (H.samples) {
-    const by = { weight: [], bodyfat: [], lean: [] };
+    const by = { weight: [], bodyfat: [], lean: [] }, other = {};
     String(H.samples).split(/[;\n]/).forEach(e => {
       const bar = e.indexOf('|'); if (bar < 0) { if (e.includes('=')) by.weight.push(e); return; } // unlabeled → weight
       const type = e.slice(0, bar).trim().toLowerCase(), rest = e.slice(bar + 1).trim();
       const key = /fat/.test(type) ? 'bodyfat' : /lean/.test(type) ? 'lean' : /weight|mass/.test(type) ? 'weight' : null;
       if (key) by[key].push(rest);
-      else { const d = parseSeries(rest); for (const day in d) { S.hk = S.hk || {}; S.hk[day] = Object.assign({}, S.hk[day], { [type]: d[day] }); } } // e.g. "biotin" from the Multivitamin shortcut
+      else { const r = parseOne(rest); if (r) ((other[r.day] = other[r.day] || {})[type] = other[r.day][type] || []).push(r.v); } // e.g. biotin from the Multivitamin shortcut
     });
+    S.hk = S.hk || {}; for (const day in other) S.hk[day] = Object.assign({}, S.hk[day], other[day]);
     H = Object.assign({}, H, { weight: by.weight.join(';'), bodyfat: by.bodyfat.join(';'), lean: by.lean.join(';') });
   }
   const w = parseSeries(H.weight), bf = parseSeries(H.bodyfat), ln = parseSeries(H.lean);
@@ -1001,10 +1011,14 @@ function rAuto(h, k) {
   if (h.auto === 'showup') return sessionOn(k);
   if (h.auto === 'weigh') return !!(S.body[k] && S.body[k].w != null);
   if (h.auto === 'wake') return autoCheck('wake', k) === true;
-  if (h.auto === 'health') return !!(S.hk && S.hk[k] && S.hk[k][String(h.healthType || '').toLowerCase()] != null);
+  if (h.auto === 'health') return healthMatch(h.healthType, k);
   return false;
 }
-function rState(h, k) { const v = rDay(k)[h.id]; if (v === true) return 'done'; if (v === 'skipped') return 'skipped'; return rAuto(h, k) ? 'auto' : ''; }
+function rState(h, k) {
+  const v = rDay(k)[h.id]; if (v === true) return 'done'; if (v === 'skipped') return 'skipped'; if (rAuto(h, k)) return 'auto';
+  if (h.items && h.items.length && h.items.some(i => itemAuto(i, k))) { const on = rDay(k)[h.id + '__items'] || {}; if (h.items.every(i => on[i.id] || itemAuto(i, k))) return 'done'; }
+  return '';
+}
 const rDone = (h, k) => { const s = rState(h, k); return s === 'done' || s === 'auto'; };
 const linkedHabits = id => rHabits().filter(h => h.link === id);
 const AUTO_TAG = { showup: 'Show Up', weigh: 'Wyze', wake: 'Oura', health: 'Health' };
@@ -1053,10 +1067,10 @@ function routineDay(k) {
 function itemsHtml(x, k, st) {
   if (!x.items || !x.items.length) return '';
   const on = rDay(k)[x.id + '__items'] || {}, none = !Object.keys(on).length;
-  const state = i => on[i.id] === 'skipped' ? 'sk' : on[i.id] || (st === 'done' && none) ? 'on' : '';
+  const state = i => on[i.id] === 'skipped' && !itemAuto(i, k) ? 'sk' : on[i.id] || itemAuto(i, k) || (st === 'done' && none) ? 'on' : '';
   const taken = x.items.filter(i => state(i) === 'on').length, skipped = x.items.filter(i => state(i) === 'sk').length;
   const chip = st === 'done' ? (skipped ? `${taken} taken · ${skipped} skipped` : '') : taken || skipped ? `${taken}/${x.items.length} taken${skipped ? ' · ' + skipped + ' skipped' : ''}` : '';
-  return `<div style="margin-top:6px">${x.items.map(i => { const s2 = state(i); return `<div class="ri ${s2}" onclick="event.stopPropagation();itemToggle('${x.id}','${i.id}')"><span class="box">${ICON_CHECK}</span><span class="nm">${esc(i.name)}</span><span class="ds">${s2 === 'sk' ? 'skipped' : esc(i.dose || '')}</span></div>`; }).join('')}</div>
+  return `<div style="margin-top:6px">${x.items.map(i => { const s2 = state(i); return `<div class="ri ${s2}" onclick="event.stopPropagation();itemToggle('${x.id}','${i.id}')"><span class="box">${ICON_CHECK}</span><span class="nm">${esc(i.name)}</span><span class="ds">${s2 === 'sk' ? 'skipped' : esc(i.dose || '')}${itemAuto(i, k) ? ' <span style="color:var(--train)">· Health</span>' : ''}</span></div>`; }).join('')}</div>
     ${chip ? `<span class="chipr">${chip}</span>` : ''}`;
 }
 function itemToggle(hid, iid) {
@@ -1067,7 +1081,7 @@ function itemToggle(hid, iid) {
     if (on[iid] && on[iid] !== 'skipped') delete on[iid]; else on[iid] = new Date().toISOString();
     d[hid + '__items'] = on;
     if (d[hid] === 'skipped') { delete d[hid]; delete d[hid + '__reason']; }
-    const all = x.items.every(i => on[i.id]);
+    const all = x.items.every(i => on[i.id] || itemAuto(i, k));
     if (all && d[hid] !== true) { d[hid] = true; d[hid + '__ts'] = new Date().toISOString(); }
     if (!all && d[hid] === true) { delete d[hid]; delete d[hid + '__ts']; }
   });
@@ -1098,8 +1112,8 @@ function rToggle(id) {
     else {
       const now = new Date().toISOString(); d[id] = true; d[id + '__ts'] = now;
       if (x.items && x.items.length) {
-        const on = Object.assign({}, d[id + '__items'] || {}), partial = x.items.some(i => on[i.id]);
-        x.items.forEach(i => { if (!on[i.id]) on[i.id] = partial ? 'skipped' : now; }); // some ticked → the rest weren't taken today
+        const on = Object.assign({}, d[id + '__items'] || {}), partial = x.items.some(i => on[i.id] || itemAuto(i, k));
+        x.items.forEach(i => { if (!on[i.id]) on[i.id] = itemAuto(i, k) ? now : partial ? 'skipped' : now; }); // some ticked → the rest weren't taken today
         d[id + '__items'] = on;
       }
     }
@@ -1167,15 +1181,15 @@ function openHabit(id, sec) {
     <div id="hitems">${(x.items || []).map(itemRow).join('')}</div>
     <button class="sbtn ghost" onclick="$('#hitems').insertAdjacentHTML('beforeend',itemRow({}));$('#hitems').lastElementChild.querySelector('input').focus()">+ Add item</button>
     <label class="chk"><input type="checkbox" id="hhealth" ${x.health ? 'checked' : ''}>Show a "Log in Health" button</label>
-    <label class="f" for="hht">Auto-complete when this Apple Health type is logged (optional)</label><input type="text" id="hht" value="${esc(x.auto === 'health' ? x.healthType || '' : '')}" placeholder="e.g. Biotin" autocapitalize="words" ${x.auto && x.auto !== 'health' ? 'disabled' : ''}>
-    <div class="tiny dim" style="margin-top:6px">${x.auto && x.auto !== 'health' ? 'This habit already completes from ' + (AUTO_TAG[x.auto] || 'another app') + '.' : 'Also add that type to the Baseline Sync shortcut (a Find Health Samples + Add to Variable pair).'}</div>
+    <label class="f" for="hht">Auto-complete when this Apple Health type is logged (optional)</label><input type="text" id="hht" value="${esc(x.auto === 'health' ? x.healthType || '' : '')}" placeholder="e.g. Biotin, or Magnesium 240 to match one dose" autocapitalize="words" ${x.auto && x.auto !== 'health' ? 'disabled' : ''}>
+    <div class="tiny dim" style="margin-top:6px">${x.auto && x.auto !== 'health' ? 'This habit already completes from ' + (AUTO_TAG[x.auto] || 'another app') + '.' : 'Add a number to match one dose only ("Magnesium 240"), so the same nutrient from your multivitamin doesn\'t count. The type also needs a Find Health Samples + Add to Variable pair in Baseline Sync.'}</div>
     <div class="sb"><button class="sbtn ghost" onclick="closeSheet()">Cancel</button><button class="sbtn solid" onclick="saveHabit()">Save</button></div>`);
   if (!id) setTimeout(() => $('#hn') && $('#hn').focus(), 300);
 }
-const itemRow = it => `<div class="irow" data-iid="${esc(it.id || '')}"><input type="text" class="nm" value="${esc(it.name || '')}" placeholder="Name"><input type="text" class="ds" value="${esc(it.dose || '')}" placeholder="Dose"><button class="mini" onclick="const r=this.parentNode;if(r.previousElementSibling)r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="mini del" onclick="this.parentNode.remove()">✕</button></div>`;
+const itemRow = it => `<div class="irow" data-iid="${esc(it.id || '')}"><input type="text" class="nm" value="${esc(it.name || '')}" placeholder="Name"><input type="text" class="ds" value="${esc(it.dose || '')}" placeholder="Dose"><button class="mini" onclick="const r=this.parentNode;if(r.previousElementSibling)r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="mini del" onclick="this.parentNode.remove()">✕</button><input type="text" class="hr" value="${esc(it.healthType || '')}" placeholder="Auto from Health (optional), e.g. Vitamin D 125" style="flex-basis:100%;font-size:13px;padding:7px 10px"></div>`;
 function saveHabit() {
   const title = $('#hn').value.trim(); if (!title) return $('#hn').focus();
-  const items = [...document.querySelectorAll('#hitems .irow')].map((r, i) => ({ id: r.dataset.iid || 'i' + Date.now().toString(36) + i, name: r.querySelector('.nm').value.trim(), dose: r.querySelector('.ds').value.trim() })).filter(i => i.name);
+  const items = [...document.querySelectorAll('#hitems .irow')].map((r, i) => ({ id: r.dataset.iid || 'i' + Date.now().toString(36) + i, name: r.querySelector('.nm').value.trim(), dose: r.querySelector('.ds').value.trim(), healthType: r.querySelector('.hr').value.trim() || undefined })).filter(i => i.name);
   const ht = $('#hht') && !$('#hht').disabled ? $('#hht').value.trim() : null;
   const v = { title, sub: $('#hs').value.trim(), note: $('#hno').value.trim(), section: $('#hsec').value, items: items.length ? items : undefined, health: $('#hhealth').checked || undefined }, list = rHabits().map(h => Object.assign({}, h));
   if (ht !== null) { v.auto = ht ? 'health' : undefined; v.healthType = ht || undefined; }
@@ -1426,7 +1440,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796742082';
+const APP_VERSION = '1796744126';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
