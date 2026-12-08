@@ -147,9 +147,91 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--ca
 .src:first-child{border-top:0}
 .src .st{width:8px;height:8px;border-radius:50%;flex:none}
 
+/* routine (ported from Daily Routine) */
+.rsec{display:flex;align-items:baseline;gap:10px;margin:18px 2px 8px}
+.rsec b{font-size:15px;font-weight:700;letter-spacing:-.01em}
+.rsec span{font-size:12px;color:var(--t3)}
+.rsec i{margin-left:auto;font-style:normal;font-size:12px;color:var(--t3)}
+.rcard{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.rh{display:flex;align-items:flex-start;border-top:1px solid var(--line);-webkit-user-select:none;user-select:none}
+.rh:first-child{border-top:0}
+.rh .rbox{padding:13px 4px 13px 14px;flex:none}
+.rh .rbody{flex:1;min-width:0;padding:12px 8px 12px 10px;cursor:pointer}
+.rh .rt{font-size:15px;line-height:1.3}
+.rh .rs{font-size:12.5px;color:var(--t2);margin-top:3px;line-height:1.4}
+.rh .rn{font-size:12px;color:var(--t3);margin-top:3px;font-style:italic}
+.rh .rskip{padding:12px 14px 12px 4px;flex:none}
+.rh .rskip span{display:inline-block;font-size:11px;font-weight:600;color:var(--t3);border:1px solid var(--line2);border-radius:999px;padding:3px 9px}
+.rh.done .rt,.rh.auto .rt{color:var(--t3);text-decoration:line-through;text-decoration-color:var(--t4)}
+.rh.done .rs,.rh.auto .rs,.rh.skipped .rs{opacity:.55}
+.rh.skipped .rt{color:var(--t3);font-style:italic}
+.rh.skipped .rskip span{background:var(--card3);color:var(--t2)}
+.rh.done .box,.rh.auto .box{background:var(--t1);border-color:var(--t1)}
+.rh.done .box svg,.rh.auto .box svg{opacity:1}
+.rh.skipped .box{background:var(--card3);border-color:var(--line2)}
+.rh.skipped .box::after{content:'';width:9px;height:2px;border-radius:1px;background:var(--t3)}
+.chipr{display:inline-flex;align-items:center;gap:5px;margin-top:6px;margin-right:6px;padding:3px 9px;border-radius:999px;background:var(--card2);font-size:11.5px;color:var(--t2)}
+.chipr.reason{border-radius:8px;max-width:100%;word-break:break-word}
+.chipr.auto{color:var(--train)}
+.datenav{display:flex;align-items:center;gap:6px}
+.dnb{width:32px;height:32px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center}
+.dnb:disabled{opacity:.3}
+.dnb svg{width:14px;height:14px}
+.pbar{height:4px;border-radius:2px;background:var(--card3);overflow:hidden;flex:1}
+.pbar div{height:100%;background:var(--t1);border-radius:2px;transition:width .4s}
+.done-msg{text-align:center;padding:22px 10px 6px}
+.done-msg b{font-size:17px}
+/* routine trends */
+.statg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.statg .card{margin:0}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center}
+.wk .l{font-size:10.5px;color:var(--t3);margin-bottom:5px;font-weight:600}
+.cell{aspect-ratio:1;border-radius:8px;background:var(--card3);display:flex;align-items:center;justify-content:center;font-size:10.5px;color:var(--t3)}
+.cell.p25{background:color-mix(in srgb,var(--t1) 14%,var(--card3));color:var(--t2)}
+.cell.p50{background:color-mix(in srgb,var(--t1) 32%,var(--card3));color:var(--t1)}
+.cell.p75{background:color-mix(in srgb,var(--t1) 62%,var(--card3));color:var(--bg)}
+.cell.p100{background:var(--t1);color:var(--bg)}
+.cell.today{box-shadow:0 0 0 1.5px var(--t1) inset}
+.cell.empty{background:transparent}
+.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.hb{padding:14px 0;border-top:1px solid var(--line)}
+.hb:first-child{border-top:0;padding-top:4px}
+.tchart{position:relative;height:26px;border-radius:6px;background:var(--card2);margin-top:4px}
+.tchart .tk{position:absolute;top:0;bottom:0;width:1px;background:var(--line2);opacity:.7}
+.tchart .rg{position:absolute;top:7px;bottom:7px;border-radius:4px;background:var(--t3);opacity:.22}
+.tchart .iq{position:absolute;top:5px;bottom:5px;border-radius:4px;background:var(--t2);opacity:.35}
+.tchart .dt{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--t2);opacity:.6;transform:translate(-50%,-50%)}
+.tchart .dt.td{width:8px;height:8px;opacity:1;background:var(--train);box-shadow:0 0 0 2px var(--card)}
+.tchart .md{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;background:var(--t1);transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--card2)}
+.tlabels{position:relative;height:14px;font-size:10px;color:var(--t3)}
+.tlabels span{position:absolute;transform:translateX(-50%)}
+.tstats{display:flex;gap:16px;margin-top:6px;font-size:12px}
+.tstats div span{display:block;font-size:10px;color:var(--t3);letter-spacing:.06em;text-transform:uppercase}
+/* routine edit */
+.er{display:flex;align-items:center;border-top:1px solid var(--line);background:var(--card);touch-action:pan-y}
+.er:first-child{border-top:0}
+.er.over{box-shadow:0 -2px 0 var(--t1) inset}
+.er .hd{padding:14px 8px 14px 14px;color:var(--t3);touch-action:none;cursor:grab}
+.er .hd svg{width:16px;height:16px;display:block}
+.er .eb{flex:1;min-width:0;padding:11px 6px}
+.er .eb div:last-child{font-size:12px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.er .ea{display:flex;gap:6px;padding-right:12px}
+.mini{font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:999px;background:var(--card2)}
+.mini.del{color:var(--alert)}
+/* bottom sheet */
+.sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .2s}
+.sheetbg.show{opacity:1;pointer-events:all}
+.sheet{width:100%;max-width:560px;margin:0 auto;background:var(--card);border-radius:22px 22px 0 0;border-top:1px solid var(--line2);padding:20px 18px calc(var(--safe-bottom) + 18px);transform:translateY(16px);transition:transform .25s;max-height:88vh;overflow-y:auto}
+.sheetbg.show .sheet{transform:none}
+.sheet h3{font-size:18px;font-weight:700;margin-bottom:2px}
+.sheet .sb{display:flex;gap:10px;margin-top:16px}
+.sheet .sb button{flex:1;padding:12px;border-radius:14px;font-weight:600}
+select{width:100%;background:var(--card2);border:1px solid var(--line2);border-radius:12px;padding:11px 12px;font:inherit;color:var(--t1);-webkit-appearance:none;appearance:none}
+input[type=time]{width:100%;background:var(--card2);border:1px solid var(--line2);border-radius:12px;padding:11px 12px;font-size:22px;text-align:center;color:var(--t1)}
+
 /* nav */
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--nav);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--line);padding:8px 8px calc(var(--safe-bottom) + 6px);display:flex;justify-content:space-around;z-index:10}
-nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:var(--t3);padding:4px 14px;letter-spacing:.02em}
+nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:var(--t3);padding:4px 6px;letter-spacing:.02em;flex:1}
 nav button.on{color:var(--t1)}
 nav svg{width:24px;height:24px}
 .toast{position:fixed;left:50%;bottom:calc(var(--safe-bottom) + 86px);transform:translateX(-50%) translateY(20px);background:var(--t1);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:13.5px;font-weight:600;opacity:0;transition:all .25s;pointer-events:none;z-index:20;white-space:nowrap}
@@ -206,7 +288,7 @@ const ls = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(
 /* ─────────── state ─────────── */
 // cfg + seed come from the private repo (read-only here). logs/errands/labs/reviews are written here.
 // body = daily Apple Health readings, accumulated so history outlives the Shortcut's 60-day window.
-const blank = () => ({ cfg: null, seed: null, logs: {}, errands: {}, labs: {}, reviews: {}, body: {}, healthUpdated: null, savedAt: 0 });
+const blank = () => ({ cfg: null, seed: null, logs: {}, errands: {}, labs: {}, reviews: {}, body: {}, routine: null, rdays: {}, healthUpdated: null, savedAt: 0 });
 let S = Object.assign(blank(), ls.get(K.state, {}));
 const cfg = () => S.cfg || DEFAULT_CFG;
 const T = () => cfg().targets;
@@ -262,6 +344,8 @@ function mergeRemote(R) {
   if (R.seed) S.seed = R.seed;
   S.logs = mergeMap(S.logs, R.logs); S.errands = mergeMap(S.errands, R.errands);
   S.labs = mergeMap(S.labs, R.labs); S.reviews = mergeMap(S.reviews, R.reviews);
+  S.rdays = mergeMap(S.rdays, R.rdays);
+  if (R.routine && (!S.routine || (R.routine.t || 0) > (S.routine.t || 0))) S.routine = R.routine;
   S.body = Object.assign({}, R.body || {}, S.body);
 }
 async function pushState() {
@@ -402,14 +486,19 @@ function rhythmScore(k = today()) {
 const trainingScore = (k = today()) => Math.round(clamp(sessionsInWeek(weekStart(k)) / T().sessions, 0, 1) * 100);
 function fuelScore(k = today()) {
   const d = dayLog(k), t = T();
-  return Math.round(clamp(d.water / t.water, 0, 1) * 40 + clamp(d.protein / t.protein, 0, 1) * 40 + (d.checks.stack ? 20 : 0));
+  return Math.round(clamp(d.water / t.water, 0, 1) * 40 + clamp(d.protein / t.protein, 0, 1) * 40 + (chk('stack', k) ? 20 : 0));
 }
 function autoCheck(id, k = today()) {
   if (id === 'showup') return sessionOn(k);
   if (id === 'wake') { const n = nightFor(k); return n ? n.wake <= nightMin(hm(T().wake)) + (T().wakeGrace || 30) : null; }
   return null;
 }
-const isChecked = (item, k = today()) => { const a = item.auto ? autoCheck(item.auto, k) : null; return a === true || !!dayLog(k).checks[item.id]; };
+function isChecked(item, k = today()) {
+  const a = item.auto ? autoCheck(item.auto, k) : null; if (a === true || dayLog(k).checks[item.id]) return true;
+  const L = typeof linkedHabits === 'function' ? linkedHabits(item.id) : [];
+  return L.length > 0 && L.every(h => rDone(h, k));
+}
+const chk = (id, k = today()) => { const it = (cfg().checklist || []).find(i => i.id === id); return it ? isChecked(it, k) : !!dayLog(k).checks[id]; };
 
 /* ─────────── theme ─────────── */
 // SVG charts take plain colors, so read the current light/dark CSS variables before each render.
@@ -456,9 +545,9 @@ function nudge() {
   const k = today(), d = dayLog(k), m = nowMin(), t = T();
   if (!ghToken()) return 'Connect your data in Settings to fill in the dashboard.';
   if (m >= hm('19:00')) return m >= hm('20:15') ? 'Bed by 8:30 and read. If you\'re awake after 20 minutes, get up and read somewhere dim.' : 'Fluids are off. Magnesium, journal your open loops, then bed by 8:30.';
-  if (!d.checks.stack && m < hm('12:00')) return 'Morning stack + shake is still open. That covers breakfast and 31 g of protein.';
+  if (!chk('stack') && m < hm('12:00')) return 'Morning stack + shake is still open. That covers breakfast and 31 g of protein.';
   for (const [tm, ml] of cfg().waterCheckpoints || []) if (m < hm(tm) && d.water < ml) return `${((ml - d.water) / 1000).toFixed(1)} L to go to reach ${ml / 1000} L by ${clockFromNight(nightMin(hm(tm))).replace(':00', '')}.`;
-  if (!d.checks.lunch && m >= hm('11:15') && m < hm('14:00')) return 'Lunch block: leftovers, a Chipotle bowl with double meat, or the desk-drawer shake.';
+  if (!chk('lunch') && m >= hm('11:15') && m < hm('14:00')) return 'Lunch block: leftovers, a Chipotle bowl with double meat, or the desk-drawer shake.';
   const ws = weekStart(k), done = sessionsInWeek(ws), left = 7 - daysBetween(ws, k);
   if (done < t.sessions && t.sessions - done >= left) return `${t.sessions - done} Show Up session${t.sessions - done > 1 ? 's' : ''} left this week, and ${left} day${left > 1 ? 's' : ''} to fit ${t.sessions - done > 1 ? 'them' : 'it'} in. The 5-minute version counts.`;
   if (d.protein < t.protein * 0.6 && m >= hm('15:00')) return `${t.protein - d.protein} g of protein to go. Cook extra protein at dinner for tomorrow's lunch.`;
@@ -494,12 +583,14 @@ function renderToday() {
   } else if (ouraToken()) h += `<div class="card"><h2>Last night</h2><div class="empty">No sleep from Oura yet today. Open the Oura app so the ring syncs.</div></div>`;
 
   // Checklist
+  const rAll = rHabits(), rN = rAll.filter(x => rDone(x, k)).length;
   h += `<div class="card"><div class="cardhead"><h2>Daily habits</h2><span class="tiny dim">${(cfg().checklist || []).filter(i => isChecked(i)).length}/${(cfg().checklist || []).length}</span></div>`;
   (cfg().checklist || []).forEach(it => {
     const a = it.auto ? autoCheck(it.auto, k) : null, on = isChecked(it, k);
     const tag = a === true ? (it.auto === 'showup' ? 'Show Up' : 'Oura') : it.time || '';
     h += `<button class="check ${on ? 'on' : ''} ${a === true ? 'auto' : ''}" onclick="toggleCheck('${it.id}')"><span class="box">${ICON_CHECK}</span><span class="lbl">${esc(it.label)}</span><span class="tag">${esc(tag)}</span></button>`;
   });
+  if (rAll.length) h += `<button class="between" style="width:100%;border-top:1px solid var(--line);padding:12px 2px 0;margin-top:2px" onclick="rMode='today';rDate=null;go('routine')"><span class="small muted">Full routine</span><span class="row small"><span class="num muted">${rN}/${rAll.length}</span><span class="pbar" style="width:70px;flex:none"><div style="width:${rN / rAll.length * 100}%"></div></span><span class="dim">›</span></span></button>`;
   h += `</div>`;
 
   // Water
@@ -543,7 +634,11 @@ function goalBar(w) {
 function toggleCheck(id) {
   const it = (cfg().checklist || []).find(i => i.id === id);
   if (it && it.auto && autoCheck(it.auto) === true) { toast(it.auto === 'showup' ? 'Logged by Show Up' : 'Logged by Oura'); return; }
-  editDay(today(), d => { d.checks[id] = !d.checks[id]; });
+  const L = linkedHabits(id), on = isChecked(it || { id });
+  if (L.length) {
+    editRDay(today(), d => L.forEach(h => { if (on) { delete d[h.id]; delete d[h.id + '__ts']; delete d[h.id + '__reason']; } else if (d[h.id] !== true && !rAuto(h, today())) { d[h.id] = true; d[h.id + '__ts'] = new Date().toISOString(); } }));
+    if (on) editDay(today(), d => { delete d.checks[id]; });
+  } else editDay(today(), d => { d.checks[id] = !d.checks[id]; });
   if (navigator.vibrate) navigator.vibrate(8);
   render();
 }
@@ -612,8 +707,8 @@ function renderTrends(focus) {
 
   // Habit heat map
   const rows = [['Water', d => dayLog(d).water >= t.water, 'var(--water)'], ['Protein', d => dayLog(d).protein >= t.protein * .9, 'var(--fuel)'],
-    ['Stack', d => !!dayLog(d).checks.stack, 'var(--fuel)'], ['Session', d => sessionOn(d), 'var(--train)'], ['Up on time', d => autoCheck('wake', d) === true || !!dayLog(d).checks.wake, 'var(--rhythm)']];
-  const extra = (cfg().checklist || []).filter(i => !['stack', 'train', 'wake'].includes(i.id)).map(i => [i.short || i.label, d => !!dayLog(d).checks[i.id], 'var(--t1)']);
+    ['Stack', d => chk('stack', d), 'var(--fuel)'], ['Session', d => sessionOn(d), 'var(--train)'], ['Up on time', d => chk('wake', d), 'var(--rhythm)']];
+  const extra = (cfg().checklist || []).filter(i => !['stack', 'train', 'wake'].includes(i.id)).map(i => [i.short || i.label, d => isChecked(i, d), 'var(--t1)']);
   h += `<div class="card"><div class="cardhead"><h2>Consistency</h2><span class="tiny dim">last 21 days</span></div><div class="heat">`;
   [...rows, ...extra].forEach(([l, f, col]) => { h += `<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(l)}</div>`; for (let i = 20; i >= 0; i--) { const dk = addDays(k, -i); h += `<div class="c" style="${f(dk) ? `background:${col}` : ''}"></div>`; } });
   h += `</div></div>`;
@@ -718,7 +813,7 @@ function weeklyReview(ws, we, isSun) {
   const t = T(), id = 'w' + ws, R = S.reviews[id] || {}, nn = (recentNights(60) || []).filter(n => n.day >= ws && n.day <= we);
   const w7 = bodyAvg('w', we, 7), bf7 = bodyAvg('bf', we, 7), wPrev = bodyAvg('w', addDays(we, -28), 7), bfPrev = bodyAvg('bf', addDays(we, -28), 7);
   let stackN = 0, lunchN = 0;
-  for (let i = 0; i < 7; i++) { const d = dayLog(addDays(ws, i)); if (d.checks.stack) stackN++; if (i >= 1 && i <= 5 && d.checks.lunch) lunchN++; }
+  for (let i = 0; i < 7; i++) { const dk = addDays(ws, i); if (chk('stack', dk)) stackN++; if (i >= 1 && i <= 5 && chk('lunch', dk)) lunchN++; }
   const sess = sessionsInWeek(ws), rd = oura() && oura().readiness ? avg(Object.entries(oura().readiness).filter(([d]) => d >= ws && d <= we).map(e => e[1])) : null;
   const line = (n, lbl, val, sub, ok) => `<div class="src"><span class="dim num" style="width:16px">${n}</span><div style="flex:1">${lbl}${sub ? `<div class="tiny dim">${sub}</div>` : ''}</div><b class="num" style="color:${ok == null ? 'var(--t1)' : ok ? 'var(--train)' : 'var(--fuel)'}">${val}</b></div>`;
   let h = `<div class="card"><div class="cardhead"><h2>${isSun ? 'Sunday review' : 'Last week'}</h2><span class="tiny dim">${niceDay(ws)} – ${niceDay(we)}</span></div>`;
@@ -752,6 +847,259 @@ function scorecard() {
 function toggleErrand(id) { const on = !(S.errands[id] && S.errands[id].done); S.errands[id] = { done: on, t: Date.now() }; save(); render(); }
 function toggleLab(id) { const on = !(S.labs[id] && S.labs[id].done); S.labs[id] = { done: on, t: Date.now() }; save(); render(); }
 function saveReview(id, v) { S.reviews[id] = { note: v, t: Date.now() }; save(); toast('Saved'); }
+
+/* ─────────── ROUTINE (everything from the old Daily Routine app) ───────────
+   Habit list: S.routine = { habits:[{id, section, title, sub, note, link, auto}], t }.
+   Days: S.rdays[date] = { <id>: true | 'skipped', <id>__reason, <id>__ts, t } — the same shape
+   Daily Routine used, so its JSON exports import as-is.
+   link = a Today-card habit this one feeds (e.g. 'stack'); auto = filled in from Show Up / Wyze. */
+const SECTIONS = [['morning', 'Morning', '5:00 – 8:00 am', 'var(--fuel)'], ['midday', 'Midday', '11:30 am', 'var(--train)'], ['evening', 'Evening', '7:00 – 9:00 pm', 'var(--rhythm)']];
+const rHabits = () => (S.routine && S.routine.habits) || cfg().routineDefaults || [];
+const rFor = sec => rHabits().filter(h => h.section === sec);
+function setHabits(list) { S.routine = { habits: list, t: Date.now() }; save(); }
+const rDay = k => S.rdays[k] || {};
+function editRDay(k, fn) { const d = Object.assign({}, rDay(k)); fn(d); d.t = Date.now(); S.rdays[k] = d; save(); }
+function rAuto(h, k) {
+  if (h.auto === 'showup') return sessionOn(k);
+  if (h.auto === 'weigh') return !!(S.body[k] && S.body[k].w != null);
+  if (h.auto === 'wake') return autoCheck('wake', k) === true;
+  return false;
+}
+function rState(h, k) { const v = rDay(k)[h.id]; if (v === true) return 'done'; if (v === 'skipped') return 'skipped'; return rAuto(h, k) ? 'auto' : ''; }
+const rDone = (h, k) => { const s = rState(h, k); return s === 'done' || s === 'auto'; };
+const linkedHabits = id => rHabits().filter(h => h.link === id);
+const AUTO_TAG = { showup: 'Show Up', weigh: 'Wyze', wake: 'Oura' };
+const fmtTs = iso => { if (!iso) return null; const d = new Date(iso), h = d.getHours(); return `${h % 12 || 12}:${pad(d.getMinutes())} ${h < 12 ? 'am' : 'pm'}`; };
+const fmtMins = m => { if (m == null) return '–'; const h = Math.floor(m / 60) % 24, mn = Math.round(m % 60); return `${h % 12 || 12}:${pad(mn)} ${h < 12 ? 'am' : 'pm'}`; };
+function friendly(k) {
+  const d = parseKey(k), base = `${DOW[d.getDay()]} · ${niceDay(k)}`;
+  return k === today() ? base : k === addDays(today(), -1) ? 'Yesterday · ' + niceDay(k) : base;
+}
+
+let rMode = 'today', rDate = null, rPeriod = 7;
+function renderRoutine() {
+  const k = rDate || today();
+  let h = `<div class="head"><div><div class="eyebrow">${rMode === 'today' ? esc(friendly(k)) : rMode === 'trends' ? 'History' : 'Drag ≡ to reorder'}</div><h1>${rMode === 'edit' ? 'Edit routine' : 'Routine'}</h1></div>
+    <div class="seg">${[['today', 'Day'], ['trends', 'Trends'], ['edit', 'Edit']].map(([m, l]) => `<button class="${rMode === m ? 'on' : ''}" onclick="rMode='${m}';render()">${l}</button>`).join('')}</div></div>`;
+  if (rMode === 'trends') h += routineTrends();
+  else if (rMode === 'edit') h += routineEdit();
+  else h += routineDay(k);
+  $('#view').innerHTML = h;
+  if (rMode === 'edit') attachDrag();
+}
+function routineDay(k) {
+  const all = rHabits(), done = all.filter(x => rDone(x, k)).length, skip = all.filter(x => rState(x, k) === 'skipped').length, isToday = k === today();
+  const chev = d => `<svg viewBox="0 0 12 12"><polyline points="${d < 0 ? '8,2 4,6 8,10' : '4,2 8,6 4,10'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  let h = `<div class="card"><div class="between"><div class="datenav"><button class="dnb" onclick="rShift(-1)">${chev(-1)}</button>${isToday ? '' : `<button class="sbtn" style="padding:6px 12px" onclick="rDate=null;render()">Today</button>`}<button class="dnb" onclick="rShift(1)" ${isToday ? 'disabled' : ''}>${chev(1)}</button></div>
+    <button class="tiny dim" onclick="rReset()">Reset day</button></div>
+    <div class="row" style="margin-top:14px"><div class="pbar"><div style="width:${all.length ? done / all.length * 100 : 0}%"></div></div><span class="small num muted">${done} / ${all.length}${skip ? ' · ' + skip + ' skipped' : ''}</span></div>
+    ${isToday ? '' : '<div class="tiny dim" style="margin-top:10px">Editing a past day. Changes save automatically.</div>'}</div>`;
+  if (!all.length) return h + `<div class="empty">${S.cfg ? 'No habits yet. Add some in Edit.' : 'Connect GitHub in Settings to load your routine.'}</div>`;
+  SECTIONS.forEach(([sec, name, time, col]) => {
+    const list = rFor(sec); if (!list.length) return;
+    const n = list.filter(x => rDone(x, k)).length;
+    h += `<div class="rsec"><b style="color:${col}">${name}</b><span>${time}</span><i class="num">${n}/${list.length}</i></div><div class="rcard">`;
+    list.forEach(x => {
+      const st = rState(x, k), d = rDay(k), reason = d[x.id + '__reason'], ts = d[x.id + '__ts'];
+      h += `<div class="rh ${st}"><div class="rbox" onclick="rToggle('${x.id}')"><span class="box">${ICON_CHECK}</span></div>
+        <div class="rbody" onclick="rToggle('${x.id}')"><div class="rt">${esc(x.title)}</div>${x.sub ? `<div class="rs">${esc(x.sub)}</div>` : ''}${x.note ? `<div class="rn">${esc(x.note)}</div>` : ''}
+        ${st === 'skipped' && reason ? `<div class="chipr reason">${esc(reason)}</div>` : ''}
+        ${st === 'auto' ? `<span class="chipr auto">✓ ${AUTO_TAG[x.auto] || 'Auto'}</span>` : ''}
+        ${st === 'done' || st === 'skipped' ? `<button class="chipr" onclick="event.stopPropagation();openTime('${x.id}')">🕐 ${ts ? fmtTs(ts) : 'set time'}</button>` : ''}</div>
+        <div class="rskip" onclick="openSkip('${x.id}')"><span>${st === 'skipped' ? 'skipped' : 'skip'}</span></div></div>`;
+    });
+    h += `</div>`;
+  });
+  if (done + skip === all.length && done > 0) h += `<div class="done-msg"><b>Routine complete.</b><div class="small dim">Every habit checked for ${isToday ? 'today' : 'this day'}.</div></div>`;
+  return h + '<div style="height:12px"></div>';
+}
+function rShift(n) { const c = addDays(rDate || today(), n); if (c > today()) return; rDate = c === today() ? null : c; render(); }
+function rToggle(id) {
+  const k = rDate || today(), x = rHabits().find(h => h.id === id); if (!x) return;
+  const st = rState(x, k);
+  if (st === 'auto') { toast('Logged by ' + (AUTO_TAG[x.auto] || 'another app')); return; }
+  editRDay(k, d => {
+    if (st === 'skipped' || st === 'done') { delete d[id]; delete d[id + '__reason']; delete d[id + '__ts']; }
+    else { d[id] = true; d[id + '__ts'] = new Date().toISOString(); }
+  });
+  if (navigator.vibrate) navigator.vibrate(8);
+  render();
+}
+function rReset() { if (!confirm('Reset all habits for this day?')) return; const k = rDate || today(); S.rdays[k] = { t: Date.now() }; save(); render(); }
+
+/* bottom sheets (skip reason, time, habit editor) */
+function sheet(html) { let bg = $('#sheet'); if (!bg) { bg = document.createElement('div'); bg.id = 'sheet'; bg.className = 'sheetbg'; bg.onclick = e => { if (e.target === bg) closeSheet(); }; document.body.appendChild(bg); } bg.innerHTML = `<div class="sheet">${html}</div>`; requestAnimationFrame(() => bg.classList.add('show')); }
+function closeSheet() { const bg = $('#sheet'); if (bg) bg.classList.remove('show'); }
+let sheetId = null;
+function openSkip(id) {
+  const k = rDate || today(), x = rHabits().find(h => h.id === id); sheetId = id;
+  const already = rDay(k)[id] === 'skipped';
+  sheet(`<h3>Skip this habit?</h3><div class="small muted">${esc(x.title)}</div>
+    <textarea id="skipr" style="margin-top:14px" placeholder="Reason (optional)">${esc(already ? rDay(k)[id + '__reason'] || '' : '')}</textarea>
+    <div class="sb"><button class="sbtn ghost" onclick="closeSheet()">Cancel</button><button class="sbtn solid" onclick="confirmSkip()">Mark skipped</button></div>
+    ${already ? '<button class="sbtn ghost" style="width:100%;margin-top:10px" onclick="unskip()">Remove skip</button>' : ''}`);
+}
+function confirmSkip() { const r = $('#skipr').value.trim(), id = sheetId; editRDay(rDate || today(), d => { d[id] = 'skipped'; d[id + '__ts'] = new Date().toISOString(); if (r) d[id + '__reason'] = r; else delete d[id + '__reason']; }); closeSheet(); render(); }
+function unskip() { const id = sheetId; editRDay(rDate || today(), d => { delete d[id]; delete d[id + '__reason']; delete d[id + '__ts']; }); closeSheet(); render(); }
+function openTime(id) {
+  const k = rDate || today(), x = rHabits().find(h => h.id === id), cur = rDay(k)[id + '__ts'], d = cur ? new Date(cur) : new Date(); sheetId = id;
+  sheet(`<h3>Edit time</h3><div class="small muted">${esc(x.title)}</div>
+    <div class="row" style="margin-top:14px"><input type="time" id="tval" value="${pad(d.getHours())}:${pad(d.getMinutes())}"><button class="sbtn" onclick="const n=new Date();$('#tval').value=pad(n.getHours())+':'+pad(n.getMinutes())">Now</button></div>
+    <div class="tiny dim" style="margin-top:8px">Change this if you did it earlier and forgot to log it.</div>
+    <div class="sb"><button class="sbtn ghost" onclick="closeSheet()">Cancel</button><button class="sbtn solid" onclick="saveTime()">Save</button></div>`);
+}
+function saveTime() {
+  const v = $('#tval').value, id = sheetId, k = rDate || today(); if (!v) return closeSheet();
+  const [hh, mm] = v.split(':').map(Number), base = parseKey(k); base.setHours(hh, mm, 0, 0);
+  editRDay(k, d => { d[id + '__ts'] = base.toISOString(); }); closeSheet(); render();
+}
+
+/* edit habits */
+function routineEdit() {
+  let h = '';
+  SECTIONS.forEach(([sec, name, time, col]) => {
+    h += `<div class="rsec"><b style="color:${col}">${name}</b><span>${time}</span><button class="mini" style="margin-left:auto" onclick="openHabit(null,'${sec}')">+ Add</button></div><div class="rcard" data-sec="${sec}">`;
+    rFor(sec).forEach(x => {
+      h += `<div class="er" data-id="${x.id}"><div class="hd"><svg viewBox="0 0 16 16"><path d="M3 5h10M3 8h10M3 11h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+        <div class="eb" onclick="openHabit('${x.id}')"><div>${esc(x.title)}</div><div>${x.link || x.auto ? `<span style="color:var(--train)">${x.auto ? 'Auto · ' : 'On Today · '}</span>` : ''}${esc(x.sub || '')}</div></div>
+        <div class="ea"><button class="mini" onclick="openHabit('${x.id}')">Edit</button><button class="mini del" onclick="delHabit('${x.id}')">Delete</button></div></div>`;
+    });
+    h += `</div>`;
+  });
+  h += `<div class="card" style="margin-top:18px"><h2>Backup & import</h2><div class="small muted" style="margin-top:4px">Your routine backs up to your private repo with everything else. You can also export it as a file, or bring in history from the old Daily Routine app.</div>
+    <div class="btns" style="margin-top:12px"><button class="sbtn" onclick="rExport()">Export JSON</button><label class="sbtn" for="rimp">Import JSON</label>${oldRoutineHere() ? '<button class="sbtn" onclick="rImportLocal()">Import from Daily Routine on this phone</button>' : ''}</div>
+    <input type="file" id="rimp" accept=".json,application/json" style="display:none" onchange="rImportFile(event)">
+    <div class="tiny dim" style="margin-top:10px">Old Daily Routine app: Trends → Export JSON, then Import JSON here. Days merge in and existing entries are kept.</div>
+    <button class="tiny dim" style="margin-top:10px" onclick="if(confirm('Replace your habit list with the plan defaults? Day history is kept.')){S.routine=null;setHabits(JSON.parse(JSON.stringify(cfg().routineDefaults||[])));render()}">Reset habit list to plan defaults</button></div>`;
+  return h;
+}
+function openHabit(id, sec) {
+  const x = id ? rHabits().find(h => h.id === id) : { section: sec || 'morning' }; sheetId = id;
+  sheet(`<h3>${id ? 'Edit habit' : 'Add habit'}</h3>
+    <label class="f" for="hn">Title</label><input type="text" id="hn" value="${esc(x.title || '')}" placeholder="Habit name">
+    <label class="f" for="hs">Details (optional)</label><input type="text" id="hs" value="${esc(x.sub || '')}" placeholder="Brands, dose, duration">
+    <label class="f" for="hno">Note / reminder (optional)</label><input type="text" id="hno" value="${esc(x.note || '')}" placeholder="e.g. take with food">
+    <label class="f" for="hsec">Section</label><select id="hsec">${SECTIONS.map(([s, n]) => `<option value="${s}" ${x.section === s ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <div class="sb"><button class="sbtn ghost" onclick="closeSheet()">Cancel</button><button class="sbtn solid" onclick="saveHabit()">Save</button></div>`);
+  if (!id) setTimeout(() => $('#hn') && $('#hn').focus(), 300);
+}
+function saveHabit() {
+  const title = $('#hn').value.trim(); if (!title) return $('#hn').focus();
+  const v = { title, sub: $('#hs').value.trim(), note: $('#hno').value.trim(), section: $('#hsec').value }, list = rHabits().map(h => Object.assign({}, h));
+  if (sheetId) { const i = list.findIndex(h => h.id === sheetId); if (i > -1) list[i] = Object.assign(list[i], v); }
+  else list.push(Object.assign({ id: 'h_' + Date.now() }, v));
+  setHabits(list); closeSheet(); render();
+}
+function delHabit(id) { if (!confirm('Remove this habit? Its history is kept but won\'t show.')) return; setHabits(rHabits().filter(h => h.id !== id)); render(); }
+
+// Touch drag to reorder, from the ≡ handle (same behavior as Daily Routine). Dropping on a row in another section moves it there.
+function attachDrag() {
+  document.querySelectorAll('.er .hd').forEach(hd => hd.addEventListener('touchstart', startDrag, { passive: false }));
+}
+let drag = null;
+function startDrag(e) {
+  e.preventDefault();
+  const row = e.currentTarget.closest('.er'), t = e.touches[0], r = row.getBoundingClientRect();
+  const ghost = row.cloneNode(true); ghost.style.cssText = `position:fixed;left:${r.left}px;width:${r.width}px;top:${r.top}px;z-index:50;pointer-events:none;opacity:.95;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.25)`;
+  document.body.appendChild(ghost); row.style.opacity = '.3';
+  drag = { id: row.dataset.id, row, ghost, off: t.clientY - r.top };
+  document.addEventListener('touchmove', moveDrag, { passive: false }); document.addEventListener('touchend', endDrag);
+}
+function overRow(t) { const el = document.elementFromPoint(t.clientX, t.clientY); return el ? el.closest('.er') : null; }
+function moveDrag(e) {
+  e.preventDefault(); if (!drag) return; const t = e.touches[0];
+  drag.ghost.style.top = (t.clientY - drag.off) + 'px';
+  document.querySelectorAll('.er').forEach(r => r.classList.remove('over'));
+  const o = overRow(t); if (o && o !== drag.row) o.classList.add('over');
+}
+function endDrag(e) {
+  document.removeEventListener('touchmove', moveDrag); document.removeEventListener('touchend', endDrag);
+  if (!drag) return;
+  const o = overRow(e.changedTouches[0]);
+  if (o && o !== drag.row && o.dataset.id) {
+    const list = rHabits().map(h => Object.assign({}, h)), from = list.findIndex(h => h.id === drag.id);
+    const [m] = list.splice(from, 1), to = list.findIndex(h => h.id === o.dataset.id);
+    m.section = list[to].section; list.splice(to, 0, m); setHabits(list);
+  }
+  drag.ghost.remove(); drag = null; render();
+}
+
+/* routine trends */
+function rScore(k) { const all = rHabits(); if (!all.length) return 0; const d = all.filter(x => rDone(x, k)).length, s = all.filter(x => rState(x, k) === 'skipped').length; return (d + s * 0.5) / all.length; }
+const rTracked = k => { const d = S.rdays[k]; return !!d && Object.keys(d).some(x => x !== 't' && !x.includes('__')); };
+function rStreak() { let s = 0, k = today(); if (!rHabits().some(x => rDone(x, k))) k = addDays(k, -1); while (s < 1000 && rHabits().some(x => rDone(x, k))) { s++; k = addDays(k, -1); } return s; }
+const pcls = p => p >= 1 ? 'p100' : p >= .75 ? 'p75' : p >= .5 ? 'p50' : p > 0 ? 'p25' : '';
+function routineTrends() {
+  const k = today(), all = rHabits(), dates = Array.from({ length: rPeriod }, (_, i) => addDays(k, i - rPeriod + 1));
+  const tracked = dates.filter(rTracked), pctDone = d => all.length ? all.filter(x => rDone(x, d)).length / all.length : 0;
+  const avgP = tracked.length ? Math.round(avg(tracked.map(pctDone)) * 100) : 0, best = Math.round(Math.max(0, ...dates.map(pctDone)) * 100);
+  let h = `<div class="seg" style="margin-bottom:12px">${[7, 14, 30].map(n => `<button class="${rPeriod === n ? 'on' : ''}" onclick="rPeriod=${n};render()">${n} days</button>`).join('')}</div>
+    <div class="statg">${[[rStreak(), 'Day streak'], [avgP + '%', 'Avg complete'], [best + '%', 'Best day'], [tracked.length, 'Days tracked']].map(([v, l]) => `<div class="card"><div class="big num">${v}</div><div class="eyebrow" style="margin-top:8px">${l}</div></div>`).join('')}</div>`;
+  const WD = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  h += `<div class="card" style="margin-top:12px"><h2 style="margin-bottom:12px">Last 7 days</h2><div class="wk">`;
+  for (let i = 6; i >= 0; i--) { const d = addDays(k, -i), p = rScore(d); h += `<div><div class="l">${WD[parseKey(d).getDay()]}</div><div class="cell ${pcls(p)} ${d === k ? 'today' : ''}">${p > 0 ? Math.round(p * 100) + '%' : d === k ? '·' : ''}</div></div>`; }
+  h += `</div><div class="legend"><span><i style="background:var(--t1)"></i>100%</span><span><i style="background:var(--t2)"></i>75%+</span><span><i style="background:var(--t3)"></i>50%+</span><span><i style="background:var(--card3)"></i>&lt;50%</span></div></div>`;
+  const cal = Array.from({ length: 30 }, (_, i) => addDays(k, i - 29)), first = parseKey(cal[0]).getDay();
+  h += `<div class="card"><h2 style="margin-bottom:12px">30-day calendar</h2><div class="calg">${WD.map(w => `<div class="tiny dim" style="text-align:center;font-weight:600">${w}</div>`).join('')}`;
+  for (let i = 0; i < first; i++) h += `<div class="cell empty"></div>`;
+  cal.forEach(d => { h += `<div class="cell ${pcls(rScore(d))} ${d === k ? 'today' : ''}">${parseKey(d).getDate()}</div>`; });
+  h += `</div></div>`;
+  h += `<div class="card"><h2 style="margin-bottom:8px">By habit</h2>`;
+  if (!tracked.length) h += `<div class="empty">No data yet. Check off habits today and come back.</div>`;
+  else {
+    all.map(x => {
+      const comps = dates.filter(d => rDone(x, d)).length, skips = dates.filter(d => rState(x, d) === 'skipped').length;
+      let hs = 0, dd = k; while (hs < 366 && rDone(x, dd)) { hs++; dd = addDays(dd, -1); }
+      return Object.assign({}, x, { p: comps / tracked.length, comps, skips, hs });
+    }).sort((a, b) => b.p - a.p).forEach(x => {
+      h += `<div class="hb"><div class="between"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px">${esc(x.title)}</span><b class="num">${Math.round(Math.min(1, x.p) * 100)}%</b></div>
+        <div class="track" style="margin:8px 0 6px;height:4px"><div class="fill" style="width:${Math.min(1, x.p) * 100}%;background:var(--t1)"></div></div>
+        <div class="tiny dim">${x.hs > 1 ? x.hs + '-day streak' : x.comps + ' of ' + tracked.length + ' days'}${x.skips ? ' · ' + x.skips + ' skipped' : ''}</div>${timeChart(x.id, dates)}</div>`;
+    });
+  }
+  return h + `</div>`;
+}
+function timeChart(id, dates) {
+  const pts = [];
+  dates.forEach(d => { const v = rDay(d)[id], ts = rDay(d)[id + '__ts']; if ((v === true || v === 'skipped') && ts) { const t = new Date(ts); pts.push({ m: t.getHours() * 60 + t.getMinutes(), today: d === today() }); } });
+  if (pts.length < 2) return pts.length ? `<div class="tstats"><div>${fmtMins(pts[0].m)}<span>${pts[0].today ? 'Today' : 'Last logged'}</span></div></div>` : '';
+  const ms = pts.map(p => p.m).sort((a, b) => a - b), q = p => { const i = p * (ms.length - 1), lo = Math.floor(i), hi = Math.ceil(i); return ms[lo] + (ms[hi] - ms[lo]) * (i - lo); };
+  const mn = ms[0], mx = ms[ms.length - 1], ws = Math.max(0, Math.floor((mn - 45) / 60) * 60), we = Math.min(1440, Math.ceil((mx + 45) / 60) * 60), span = Math.max(we - ws, 60);
+  const P = m => ((m - ws) / span * 100).toFixed(2) + '%', ticks = [];
+  for (let m = Math.ceil(ws / 60) * 60; m <= we; m += 60) ticks.push(m);
+  const lbl = m => { const h = Math.floor(m / 60) % 24; return `${h % 12 || 12}${h < 12 ? 'a' : 'p'}`; };
+  const step = Math.ceil(ticks.length / 6), td = pts.find(p => p.today);
+  return `<div class="tlabels" style="margin-top:10px">${ticks.filter((_, i) => i % step === 0).map(m => `<span style="left:${P(m)}">${lbl(m)}</span>`).join('')}</div>
+    <div class="tchart">${ticks.map(m => `<div class="tk" style="left:${P(m)}"></div>`).join('')}
+    <div class="rg" style="left:${P(mn)};width:calc(${P(mx)} - ${P(mn)})"></div><div class="iq" style="left:${P(q(.25))};width:calc(${P(q(.75))} - ${P(q(.25))})"></div>
+    ${pts.map((p, i) => `<div class="dt ${p.today ? 'td' : ''}" style="left:${P(p.m)};top:calc(50% + ${((i * 7919) % 11) - 5}px)"></div>`).join('')}<div class="md" style="left:${P(q(.5))}"></div></div>
+    <div class="tstats"><div>${fmtMins(q(.5))}<span>Median</span></div><div>${fmtMins(mn)} – ${fmtMins(mx)}<span>Range</span></div>${td ? `<div style="color:var(--train)">${fmtMins(td.m)}<span>Today</span></div>` : ''}</div>`;
+}
+
+/* backup / import (Daily Routine v2 format: {version, habits, days}) */
+function rExport() {
+  const days = {}; for (const k in S.rdays) { const d = Object.assign({}, S.rdays[k]); delete d.t; if (Object.keys(d).length) days[k] = d; }
+  const blob = new Blob([JSON.stringify({ version: 2, exported: new Date().toISOString(), habits: rHabits(), days }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `routine-backup-${today().replace(/-/g, '')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast(`Exported ${Object.keys(days).length} days`);
+}
+function mergeRoutineDays(days) {
+  let n = 0;
+  for (const k in days) { if (!/^\d{4}-\d\d-\d\d$/.test(k)) continue; S.rdays[k] = Object.assign({}, days[k], S.rdays[k] || {}, { t: Date.now() }); n++; } // existing entries win
+  save(); return n;
+}
+function rImportFile(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { try { const b = JSON.parse(rd.result); if (!b.days || typeof b.days !== 'object') throw 0; toast(`Imported ${mergeRoutineDays(b.days)} days`); render(); } catch (x) { toast('Import failed: not a routine backup'); } e.target.value = ''; };
+  rd.readAsText(f);
+}
+// The old app lived on the same site, so in Safari its data may be readable right here.
+function oldRoutineHere() { try { for (let i = 0; i < localStorage.length; i++) if (/^r_\d{4}-/.test(localStorage.key(i))) return true; } catch (e) {} return false; }
+function rImportLocal() {
+  const days = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^r_\d{4}-/.test(k)) { try { days[k.slice(2)] = JSON.parse(localStorage.getItem(k)); } catch (e) {} } }
+  toast(`Imported ${mergeRoutineDays(days)} days`); render();
+}
 
 /* ─────────── SETTINGS ─────────── */
 function renderSettings() {
@@ -800,7 +1148,7 @@ function renderSettings() {
       <li>Add a second automation: <b>Time of Day</b> → 7:30 PM, Daily → Run Immediately → ${SHORTCUT_NAME}. Health data is only readable while the phone is unlocked, so the app trigger does most of the work.</li>
     </ol></details></div>`;
 
-  h += `<div class="card"><h2>About</h2><div class="small muted" style="margin-top:6px">Baseline fills the gaps between Oura, Show Up and Apple Health. Oura and Show Up stay the places to check your ring and do workouts. Last saved ${ago(S.savedAt)}${ss.pushedAt ? ', backed up ' + ago(ss.pushedAt) : ''}.</div>
+  h += `<div class="card"><h2>About</h2><div class="small muted" style="margin-top:6px">Baseline fills the gaps between Oura, Show Up and Apple Health, and now holds your daily routine. Oura and Show Up stay the places to check your ring and do workouts. Last saved ${ago(S.savedAt)}${ss.pushedAt ? ', backed up ' + ago(ss.pushedAt) : ''}.</div>
     <div class="btns" style="margin-top:12px"><a class="sbtn ghost" style="text-decoration:none" href="../">Open Show Up</a><button class="sbtn ghost" onclick="if(confirm('Clear this phone\\'s copy? Your repo backup stays.')){localStorage.removeItem('${K.state}');location.reload()}">Clear local copy</button></div></div>`;
   $('#view').innerHTML = h;
 }
@@ -810,6 +1158,7 @@ function setToken(v) { localStorage.setItem(K.gh, v.trim()); ls.del(K.sync); rea
 let tab = 'today', focusId = null;
 const TABS = [
   ['today', 'Today', '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>'],
+  ['routine', 'Routine', '<path d="M9 6h11M9 12h11M9 18h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'],
   ['trends', 'Trends', '<path d="M3.5 17l5-5.5 4 3.5 8-9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'],
   ['plan', 'Plan', '<rect x="4.5" y="3.5" width="15" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'],
   ['settings', 'Settings', '<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>']
@@ -819,7 +1168,7 @@ function render() {
   readPalette();
   $('#nav').innerHTML = TABS.map(([id, l, ic]) => `<button class="${tab === id ? 'on' : ''}" onclick="go('${id}')"><svg viewBox="0 0 24 24">${ic}</svg>${l}</button>`).join('');
   const sy = window.scrollY;
-  if (tab === 'today') renderToday(); else if (tab === 'trends') renderTrends(focusId); else if (tab === 'plan') renderPlan(); else renderSettings();
+  if (tab === 'today') renderToday(); else if (tab === 'routine') renderRoutine(); else if (tab === 'trends') renderTrends(focusId); else if (tab === 'plan') renderPlan(); else renderSettings();
   if (!focusId) window.scrollTo(0, sy);
   focusId = null;
 }
