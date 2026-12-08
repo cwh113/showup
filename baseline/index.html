@@ -181,6 +181,10 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--ca
 .pbar div{height:100%;background:var(--t1);border-radius:2px;transition:width .4s}
 .done-msg{text-align:center;padding:22px 10px 6px}
 .done-msg b{font-size:17px}
+.rdone{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 16px;border-top:1px solid var(--line);font-size:13.5px;font-weight:600;color:var(--t2)}
+.rdone.only{border-top:0}
+.rdone .chev{display:inline-block;transform:rotate(90deg);transition:transform .2s;color:var(--t3)}
+.rdone .chev.up{transform:rotate(-90deg)}
 /* sub-items (e.g. each pill in the morning stack) */
 .ri{display:flex;align-items:center;gap:9px;padding:6px 0 2px;font-size:13.5px;cursor:pointer}
 .ri .box{width:18px;height:18px}
@@ -1030,17 +1034,13 @@ function routineDay(k) {
     const list = rFor(sec); if (!list.length) return;
     const n = list.filter(x => rDone(x, k)).length;
     h += `<div class="rsec"><b style="color:${col}">${name}</b><span>${time}</span><i class="num">${n}/${list.length}</i></div><div class="rcard">`;
-    list.forEach(x => {
-      const st = rState(x, k), d = rDay(k), reason = d[x.id + '__reason'], ts = d[x.id + '__ts'];
-      h += `<div class="rh ${st}"><div class="rbox" onclick="rToggle('${x.id}')"><span class="box">${ICON_CHECK}</span></div>
-        <div class="rbody" onclick="rToggle('${x.id}')"><div class="rt">${esc(x.title)}</div>${x.sub ? `<div class="rs">${esc(x.sub)}</div>` : ''}${x.note ? `<div class="rn">${esc(x.note)}</div>` : ''}
-        ${itemsHtml(x, k, st)}
-        ${x.health && st !== 'skipped' ? `<a class="chipr" style="text-decoration:none;color:var(--t1)" href="x-apple-health://" onclick="event.stopPropagation()">Log in Health ↗</a>` : ''}
-        ${st === 'skipped' && reason ? `<div class="chipr reason">${esc(reason)}</div>` : ''}
-        ${st === 'auto' ? `<span class="chipr auto">✓ ${AUTO_TAG[x.auto] || 'Auto'}</span>` : ''}
-        ${st === 'done' || st === 'skipped' ? `<button class="chipr" onclick="event.stopPropagation();openTime('${x.id}')">🕐 ${ts ? fmtTs(ts) : 'set time'}</button>` : ''}</div>
-        <div class="rskip" onclick="openSkip('${x.id}')"><span>${st === 'skipped' ? 'skipped' : 'skip'}</span></div></div>`;
-    });
+    const openL = list.filter(x => !rDone(x, k) && rState(x, k) !== 'skipped'), doneL = list.filter(x => !openL.includes(x));
+    openL.forEach(x => { h += rRow(x, k); });
+    if (doneL.length) {
+      const ex = rExpanded.has(sec);
+      h += `<button class="rdone ${openL.length ? '' : 'only'}" onclick="rExpanded.${ex ? 'delete' : 'add'}('${sec}');render()"><span>${openL.length ? 'Done' : 'All done'} · ${doneL.length}</span><span class="chev ${ex ? 'up' : ''}">›</span></button>`;
+      if (ex) doneL.forEach(x => { h += rRow(x, k); });
+    }
     h += `</div>`;
   });
   if (done + skip === all.length && done > 0) h += `<div class="done-msg"><b>Routine complete.</b><div class="small dim">Every habit checked for ${isToday ? 'today' : 'this day'}.</div></div>`;
@@ -1070,6 +1070,20 @@ function itemToggle(hid, iid) {
   if (navigator.vibrate) navigator.vibrate(6);
   render();
 }
+function rRow(x, k) {
+  let h = '';
+      const st = rState(x, k), d = rDay(k), reason = d[x.id + '__reason'], ts = d[x.id + '__ts'];
+  h += `<div class="rh ${st}"><div class="rbox" onclick="rToggle('${x.id}')"><span class="box">${ICON_CHECK}</span></div>
+    <div class="rbody" onclick="rToggle('${x.id}')"><div class="rt">${esc(x.title)}</div>${x.sub ? `<div class="rs">${esc(x.sub)}</div>` : ''}${x.note ? `<div class="rn">${esc(x.note)}</div>` : ''}
+    ${itemsHtml(x, k, st)}
+    ${x.health && st !== 'skipped' ? `<a class="chipr" style="text-decoration:none;color:var(--t1)" href="x-apple-health://" onclick="event.stopPropagation()">Log in Health ↗</a>` : ''}
+    ${st === 'skipped' && reason ? `<div class="chipr reason">${esc(reason)}</div>` : ''}
+    ${st === 'auto' ? `<span class="chipr auto">✓ ${AUTO_TAG[x.auto] || 'Auto'}</span>` : ''}
+    ${st === 'done' || st === 'skipped' ? `<button class="chipr" onclick="event.stopPropagation();openTime('${x.id}')">🕐 ${ts ? fmtTs(ts) : 'set time'}</button>` : ''}</div>
+    <div class="rskip" onclick="openSkip('${x.id}')"><span>${st === 'skipped' ? 'skipped' : 'skip'}</span></div></div>`;
+  return h;
+}
+const rExpanded = new Set();
 function rShift(n) { const c = addDays(rDate || today(), n); if (c > today()) return; rDate = c === today() ? null : c; render(); }
 function rToggle(id) {
   const k = rDate || today(), x = rHabits().find(h => h.id === id); if (!x) return;
@@ -1352,7 +1366,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796740851';
+const APP_VERSION = '1796741029';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
