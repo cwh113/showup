@@ -592,6 +592,10 @@ function renderToday() {
   let h = `<div class="head"><div><div class="eyebrow">${DOW[dt.getDay()]} · ${niceDay(k)}</div><h1>Today</h1></div>
     ${ph ? `<span class="pill"><span class="dot" style="background:var(--t1)"></span>${esc(ph.short || ph.name)}</span>` : ''}</div>`;
   h += bedtimeCard();
+  h += `<div class="card"><div class="rings">${ring(rh, 'var(--rhythm)', rh, 'Rhythm')}${ring(tr, 'var(--train)', `${sessionsInWeek(weekStart(k))}<span class="unit">/${t.sessions}</span>`, 'Training')}${ring(fu, 'var(--fuel)', fu, 'Fuel')}</div></div>`;
+  h += `<div class="nudge"><div class="bar"></div><div>${esc(nudge())}</div></div>`;
+  if (tv) h += `<div class="banner"><b>${esc(tv.label || 'Travel')}.</b> ${esc(tv.note || 'The 5-minute Show Up counts. On flights and long drives, drink water and move every 1–2 hours.')}</div>`;
+  if (c && c.error) h += `<div class="banner alert">${esc(c.error)}</div>`;
   // Water
   const wPct = clamp(d.water / t.water, 0, 1.1) * 100 / 1.1;
   h += `<div class="card"><div class="between"><div><div class="eyebrow" style="color:var(--water)">Water</div><div class="big num" style="margin-top:6px">${(d.water / 1000).toFixed(2)}<span class="unit">/ ${t.water / 1000} L</span></div></div>
@@ -601,10 +605,6 @@ function renderToday() {
     <div class="between"><span class="tiny dim">Yeti Rambler holds about ${cfg().bottleMl || 750} mL</span><button class="tiny dim" onclick="addWater(-250)">Undo 250</button></div></div>`;
 
 
-  h += `<div class="card"><div class="rings">${ring(rh, 'var(--rhythm)', rh, 'Rhythm')}${ring(tr, 'var(--train)', `${sessionsInWeek(weekStart(k))}<span class="unit">/${t.sessions}</span>`, 'Training')}${ring(fu, 'var(--fuel)', fu, 'Fuel')}</div></div>`;
-  h += `<div class="nudge"><div class="bar"></div><div>${esc(nudge())}</div></div>`;
-  if (tv) h += `<div class="banner"><b>${esc(tv.label || 'Travel')}.</b> ${esc(tv.note || 'The 5-minute Show Up counts. On flights and long drives, drink water and move every 1–2 hours.')}</div>`;
-  if (c && c.error) h += `<div class="banner alert">${esc(c.error)}</div>`;
 
   // Last night
   if (n) {
@@ -1352,7 +1352,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796740389';
+const APP_VERSION = '1796740851';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
