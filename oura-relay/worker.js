@@ -124,7 +124,7 @@ function dueNudges(S, su, health, now) {
   });
   for (const day in fresh) hk[day] = Object.assign({}, hk[day], fresh[day]); // health.json replaces what Baseline saved for those days (no double counting)
   // water = taps in Baseline + water logged in Health (≤ 80 means fl oz)
-  const water = (log.water || 0) + [].concat((hk[k] && hk[k].water) || []).reduce((a, x) => a + (x <= 80 ? x * 29.5735 : x), 0);
+  const water = (log.water || 0) + [].concat((hk[k] && hk[k].water) || []).reduce((a, x) => a + (x < 5 ? x * 1000 : x <= 80 ? x * 29.5735 : x), 0); // L, fl oz or mL
   // "Magnesium 240" → an entry within ±10% of 240 that day (so the multivitamin's magnesium doesn't count); "Biotin" → any entry
   const healthMatch = rule => {
     const mm = String(rule || '').trim().match(/^(.*?)(?:\s+([\d.,]+)\s*(?:mcg|mg|g|iu|µg)?)?$/i); if (!mm || !mm[1]) return false;

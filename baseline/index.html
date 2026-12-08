@@ -421,8 +421,10 @@ function healthMatch(rule, k) {
   if (!m[2]) return vals.length > 0;
   const want = parseFloat(m[2].replace(/,/g, '')); return vals.some(v => Math.abs(v - want) <= Math.max(0.1 * want, 0.5));
 }
-// Water logged in Apple Health (e.g. the work dispenser shortcut) adds to the taps made here. Values ≤ 80 are fl oz.
-function healthWater(k) { let v = S.hk && S.hk[k] && S.hk[k].water; if (v == null) return 0; if (!Array.isArray(v)) v = [v]; return v.reduce((a, x) => a + (x <= 80 ? x * 29.5735 : x), 0); }
+// Water logged in Apple Health (e.g. the work dispenser shortcut) adds to the taps made here.
+// The unit depends on the shortcut's Find setting: under 5 = liters, up to 80 = fl oz, otherwise mL.
+const toMl = x => x < 5 ? x * 1000 : x <= 80 ? x * 29.5735 : x;
+function healthWater(k) { let v = S.hk && S.hk[k] && S.hk[k].water; if (v == null) return 0; if (!Array.isArray(v)) v = [v]; return v.reduce((a, x) => a + toMl(x), 0); }
 const waterTotal = k => (dayLog(k).water || 0) + healthWater(k);
 const itemAuto = (i, k) => !!(i.healthType && healthMatch(i.healthType, k));
 function parseSeries(str) {
@@ -1443,7 +1445,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796744947';
+const APP_VERSION = '1796745811';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
