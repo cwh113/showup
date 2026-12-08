@@ -1300,15 +1300,18 @@ function renderSettings() {
   h += `<div class="card"><h2>Apple Health sync</h2><div class="small muted" style="margin-top:4px">A free iOS Shortcut sends your Wyze weight, body fat and lean mass from Apple Health to your private repo. It runs by itself when you close the Wyze or Oura app, and again in the evening.</div>
     <details><summary>Build the shortcut (about 10 minutes, once)</summary><ol class="steps">
       <li>Open <b>Shortcuts</b> and tap <b>+</b>. Name it <b>${SHORTCUT_NAME}</b> (exactly).</li>
-      <li>Add <b>Find Health Samples</b>. Change <b>All</b> to <b>Any</b>, and add three filters: Type is <b>Weight</b> · Type is <b>Body Fat Percentage</b> · Type is <b>Lean Body Mass</b>. Sort by <b>Start Date</b>, Order <b>Latest First</b>, turn <b>Limit</b> on and set it to <b>200</b>. Leave Unit as None.</li>
-      <li>Add <b>Repeat with Each</b>, using <b>Health Samples</b>.</li>
-      <li>Inside the repeat, add <b>Text</b> that reads: <code>Type|Start Date=Value</code>. Each of the three is <b>Repeat Item</b>: tap it and choose Type, Start Date (Date Format <b>ISO 8601</b>, Include Time on) or Value. Type the <code>|</code> and <code>=</code> yourself.</li>
+      <li>Add <b>Find Health Samples</b>: <b>All</b> · Type is <b>Weight</b> · Start Date is in the last <b>60 days</b> · Unit <b>lbs</b>, Limit off.</li>
+      <li>Add <b>Add to Variable</b>: Health Samples → variable named <code>Samples</code>.</li>
+      <li>Repeat those two for <b>Body Fat Percentage</b> (Unit %) and <b>Lean Body Mass</b> (Unit lbs). Each Add to Variable must use the Find right above it (tap the token → Reveal Action to check).</li>
+      <li>Add <b>Repeat with Each</b> over the <b>Samples</b> variable (the orange 𝑥 one, not Health Samples).</li>
+      <li>Inside the repeat, a <b>Text</b> that reads <code>Type | Start Date = Value</code>, each one a <b>Repeat Item</b> property.</li>
       <li>After <b>End Repeat</b>, add <b>Combine Text</b>: Repeat Results, separator <b>Custom</b> → <code>;</code></li>
-      <li>Add <b>Text</b> with exactly this, inserting <b>Current Date</b> (ISO 8601 with time) and <b>Combined Text</b>:<br><code>{"updated":"[Current Date]","samples":"[Combined Text]"}</code></li>
+      <li>Add <b>Text</b>: <code>{"updated":"[Current Date]","samples":"[Combined Text]"}</code></li>
       <li>Add <b>Base64 Encode</b> on that Text. Tap Show More → Line Breaks <b>None</b>.</li>
       <li>Add <b>Get Contents of URL</b>: <code>https://api.github.com/repos/${esc(repo())}/contents/health.json</code>. Method <b>GET</b>. Headers: <code>Authorization</code> = <code>Bearer YOUR_TOKEN</code>, and <code>Accept</code> = <code>application/vnd.github+json</code></li>
       <li>Add <b>Get Dictionary Value</b>: Get <b>Value</b> for key <code>sha</code> in Contents of URL.</li>
       <li>Add another <b>Get Contents of URL</b> with the same URL and headers. Method <b>PUT</b>, Request Body <b>JSON</b> with three Text fields: <code>message</code> = <code>Health sync</code> · <code>content</code> = <b>Base64 Encoded</b> · <code>sha</code> = <b>Dictionary Value</b>.</li>
+      <li>In the iPhone <b>Settings</b> app → Apps → Shortcuts → Advanced, turn on <b>Allow Sharing Large Amounts of Data</b>.</li>
       <li>Run it once and allow Health access. Then tap <b>Run</b> on the Apple Health row above to check it shows “last ran just now.”</li>
     </ol></details>
     <details><summary>Make it automatic</summary><ol class="steps">
@@ -1349,7 +1352,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796740363';
+const APP_VERSION = '1796740389';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
