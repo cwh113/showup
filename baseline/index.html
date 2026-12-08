@@ -290,6 +290,7 @@ const ls = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(
 // body = daily Apple Health readings, accumulated so history outlives the Shortcut's 60-day window.
 const blank = () => ({ cfg: null, seed: null, logs: {}, errands: {}, labs: {}, reviews: {}, body: {}, routine: null, rdays: {}, healthUpdated: null, savedAt: 0 });
 let S = Object.assign(blank(), ls.get(K.state, {}));
+delete S.oura;
 const cfg = () => S.cfg || DEFAULT_CFG;
 const T = () => cfg().targets;
 function save(push = true) { if (push) S.savedAt = Date.now(); ls.set(K.state, S); if (push) scheduleSync(); }
@@ -345,7 +346,6 @@ function mergeRemote(R) {
   S.logs = mergeMap(S.logs, R.logs); S.errands = mergeMap(S.errands, R.errands);
   S.labs = mergeMap(S.labs, R.labs); S.reviews = mergeMap(S.reviews, R.reviews);
   S.rdays = mergeMap(S.rdays, R.rdays);
-  if (R.oura && (!S.oura || (R.oura.t || 0) > (S.oura.t || 0))) S.oura = R.oura;
   if (R.routine && (!S.routine || (R.routine.t || 0) > (S.routine.t || 0))) S.routine = R.routine;
   S.body = Object.assign({}, R.body || {}, S.body);
 }
@@ -461,10 +461,6 @@ async function ouraRefresh(force) {
     });
     const map = (a, f) => { const o = {}; (a.data || []).forEach(x => { o[x.day] = f(x); }); return o; };
     ls.set(K.ouraC, { day: t, fetchedAt: Date.now(), nights, sleepScore: map(ds, x => x.score), readiness: map(rd, x => x.score), steps: map(ac, x => x.steps) });
-    const ln = nights.find(n => n.day === t), rdT = map(rd, x => x.score)[t] || null;
-    if (ln && (!S.oura || S.oura.day !== t || S.oura.onset !== ln.onset || S.oura.readiness !== rdT)) { // for the home screen widget
-      S.oura = { day: t, onset: ln.onset, wake: ln.wake, hrs: ln.hrs, hrv: ln.hrv, rhr: ln.rhr, readiness: rdT, t: Date.now() }; save();
-    }
   } catch (e) {
     const msg = e instanceof TypeError ? 'Couldn\'t reach the Oura relay.' : e.message;
     ls.set(K.ouraC, Object.assign(ls.get(K.ouraC, {}), { error: msg, fetchedAt: Date.now() }));
@@ -1153,23 +1149,9 @@ function renderSettings() {
       <li>Add a second automation: <b>Time of Day</b> → 7:30 PM, Daily → Run Immediately → ${SHORTCUT_NAME}. Health data is only readable while the phone is unlocked, so the app trigger does most of the work.</li>
     </ol></details></div>`;
 
-  h += `<div class="card"><h2>Widgets</h2><div class="small muted" style="margin-top:4px">Home Screen and Lock Screen widgets, made with the free Scriptable app. They refresh about every 15 minutes, and tapping one opens Baseline.</div>
-    <div class="btns" style="margin-top:12px"><button class="sbtn solid" onclick="copyWidget()">Copy widget script</button></div>
-    <details><summary>Set up (3 minutes)</summary><ol class="steps">
-      <li>Tap <b>Copy widget script</b> above.</li>
-      <li>Open <b>Scriptable</b>, tap <b>+</b>, and paste. Tap the title at the top and rename it <b>Baseline</b>.</li>
-      <li>Tap ▶︎. Paste your GitHub token when asked (the same one as in GitHub above). A preview of the widget appears. Tap Done.</li>
-      <li>On the Home Screen, long-press → <b>Edit</b> → <b>Add Widget</b> → <b>Scriptable</b>. Pick small, medium or large, then add it.</li>
-      <li>Long-press the new widget → <b>Edit Widget</b> → Script: <b>Baseline</b>. Set When Interacting to <b>Open URL</b>. Leave Parameter empty for the rings, or type <code>routine</code> for routine progress.</li>
-      <li>Lock Screen: long-press the Lock Screen → <b>Customize</b> → Lock Screen → tap the widget area → <b>Scriptable</b>. Then tap it and choose <b>Baseline</b>. For the circle, Parameter can be <code>routine</code>, <code>water</code>, <code>training</code> or <code>fuel</code>.</li>
-    </ol></details></div>`;
   h += `<div class="card"><h2>About</h2><div class="small muted" style="margin-top:6px">Baseline fills the gaps between Oura, Show Up and Apple Health, and now holds your daily routine. Oura and Show Up stay the places to check your ring and do workouts. Last saved ${ago(S.savedAt)}${ss.pushedAt ? ', backed up ' + ago(ss.pushedAt) : ''}.</div>
     <div class="btns" style="margin-top:12px"><a class="sbtn ghost" style="text-decoration:none" href="../">Open Show Up</a><button class="sbtn ghost" onclick="if(confirm('Clear this phone\\'s copy? Your repo backup stays.')){localStorage.removeItem('${K.state}');location.reload()}">Clear local copy</button></div></div>`;
   $('#view').innerHTML = h;
-}
-async function copyWidget() {
-  try { const r = await fetch('widget.js', { cache: 'no-store' }); await navigator.clipboard.writeText(await r.text()); toast('Copied. Paste it into Scriptable.'); }
-  catch (e) { location.href = 'widget.js'; }
 }
 function setToken(v) { localStorage.setItem(K.gh, v.trim()); ls.del(K.sync); ready = false; refreshAll(true); }
 
@@ -1194,7 +1176,6 @@ function render() {
 async function refreshAll(announce) { await pullAll(announce); await ouraRefresh(announce); render(); }
 
 handleOuraRedirect();
-{ const q = new URLSearchParams(location.search).get('tab'); if (['today', 'routine', 'trends', 'plan', 'settings'].includes(q)) tab = q; }
 render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
