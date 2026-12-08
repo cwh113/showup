@@ -103,7 +103,7 @@ async function isOwner(auth) {
 function dueNudges(S, su, health, now) {
   const cfg = S.cfg || {}, t = cfg.targets || {}, k = now.day, m = now.min, on = Object.assign({}, S.notify || {});
   const allowed = id => on[id] !== false;
-  const log = (S.logs || {})[k] || { water: 0, checks: {} }, water = log.water || 0;
+  const log = (S.logs || {})[k] || { water: 0, checks: {} };
   const rday = (S.rdays || {})[k] || {};
   const habits = (S.routine && S.routine.habits) || cfg.routineDefaults || [];
   const hist = (su && su.history) || {}, sessionOn = d => !!(hist[d] && hist[d].done);
@@ -115,14 +115,16 @@ function dueNudges(S, su, health, now) {
     const day = md ? `${md[3]}-${pad(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(md[1]) + 1)}-${pad(md[2])}` : ds.slice(0, 10);
     body[day] = Object.assign({}, body[day], { w: 1 });
   });
-  const hk = Object.assign({}, S.hk || {}); // other Health types logged per day (e.g. biotin from the Multivitamin shortcut)
+  const hk = Object.assign({}, S.hk || {}), fresh = {}; // other Health types logged per day (e.g. biotin from the Multivitamin shortcut)
   String((health && health.samples) || '').split(';').forEach(e => {
     const bar = e.indexOf('|'); if (bar < 0) return; const type = e.slice(0, bar).trim().toLowerCase(); if (/weight|fat|lean/.test(type)) return;
     const ds = e.slice(bar + 1, e.lastIndexOf('=')).trim(), md = ds.match(/^([A-Za-z]{3})[a-z]* (\d{1,2}), (\d{4})/);
     const day = md ? `${md[3]}-${pad(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(md[1]) + 1)}-${pad(md[2])}` : ds.slice(0, 10);
-    const v = parseFloat(e.slice(e.lastIndexOf('=') + 1).replace(/,/g, '')); hk[day] = Object.assign({}, hk[day]);
-    hk[day][type] = [].concat(Array.isArray(hk[day][type]) ? hk[day][type] : hk[day][type] != null ? [hk[day][type]] : [], [v]);
+    const v = parseFloat(e.slice(e.lastIndexOf('=') + 1).replace(/,/g, '')); ((fresh[day] = fresh[day] || {})[type] = fresh[day][type] || []).push(v);
   });
+  for (const day in fresh) hk[day] = Object.assign({}, hk[day], fresh[day]); // health.json replaces what Baseline saved for those days (no double counting)
+  // water = taps in Baseline + water logged in Health (≤ 80 means fl oz)
+  const water = (log.water || 0) + [].concat((hk[k] && hk[k].water) || []).reduce((a, x) => a + (x <= 80 ? x * 29.5735 : x), 0);
   // "Magnesium 240" → an entry within ±10% of 240 that day (so the multivitamin's magnesium doesn't count); "Biotin" → any entry
   const healthMatch = rule => {
     const mm = String(rule || '').trim().match(/^(.*?)(?:\s+([\d.,]+)\s*(?:mcg|mg|g|iu|µg)?)?$/i); if (!mm || !mm[1]) return false;

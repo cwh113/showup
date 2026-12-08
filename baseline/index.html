@@ -421,6 +421,9 @@ function healthMatch(rule, k) {
   if (!m[2]) return vals.length > 0;
   const want = parseFloat(m[2].replace(/,/g, '')); return vals.some(v => Math.abs(v - want) <= Math.max(0.1 * want, 0.5));
 }
+// Water logged in Apple Health (e.g. the work dispenser shortcut) adds to the taps made here. Values ≤ 80 are fl oz.
+function healthWater(k) { let v = S.hk && S.hk[k] && S.hk[k].water; if (v == null) return 0; if (!Array.isArray(v)) v = [v]; return v.reduce((a, x) => a + (x <= 80 ? x * 29.5735 : x), 0); }
+const waterTotal = k => (dayLog(k).water || 0) + healthWater(k);
 const itemAuto = (i, k) => !!(i.healthType && healthMatch(i.healthType, k));
 function parseSeries(str) {
   const by = {};
@@ -536,7 +539,7 @@ function rhythmScore(k = today()) {
 const trainingScore = (k = today()) => Math.round(clamp(sessionsInWeek(weekStart(k)) / T().sessions, 0, 1) * 100);
 function fuelScore(k = today()) {
   const d = dayLog(k), t = T();
-  return Math.round(clamp(d.water / t.water, 0, 1) * 70 + (chk('stack', k) ? 30 : 0)); // food is logged in Oura
+  return Math.round(clamp(waterTotal(k) / t.water, 0, 1) * 70 + (chk('stack', k) ? 30 : 0)); // food is logged in Oura
 }
 function autoCheck(id, k = today()) {
   if (id === 'showup') return sessionOn(k);
@@ -596,7 +599,7 @@ function nudge() {
   if (!ghToken()) return 'Connect your data in Settings to fill in the dashboard.';
   if (m >= hm('19:00')) return m >= hm('20:15') ? 'Bed by 8:30 and read. If you\'re awake after 20 minutes, get up and read somewhere dim.' : 'Fluids are off. Magnesium, journal your open loops, then bed by 8:30.';
   if (!chk('stack') && m < hm('12:00')) return 'Morning stack + shake is still open.';
-  for (const [tm, ml] of cfg().waterCheckpoints || []) if (m < hm(tm) && d.water < ml) return `${((ml - d.water) / 1000).toFixed(1)} L to go to reach ${ml / 1000} L by ${clockFromNight(nightMin(hm(tm))).replace(':00', '')}.`;
+  for (const [tm, ml] of cfg().waterCheckpoints || []) if (m < hm(tm) && waterTotal(k) < ml) return `${((ml - waterTotal(k)) / 1000).toFixed(1)} L to go to reach ${ml / 1000} L by ${clockFromNight(nightMin(hm(tm))).replace(':00', '')}.`;
   if (!chk('lunch') && m >= hm('11:15') && m < hm('14:00')) return 'Lunch block: leftovers, a Chipotle bowl with double meat, or the desk-drawer shake.';
   const ws = weekStart(k), done = sessionsInWeek(ws), left = 7 - daysBetween(ws, k);
   if (done < t.sessions && t.sessions - done >= left) return `${t.sessions - done} Show Up session${t.sessions - done > 1 ? 's' : ''} left this week, and ${left} day${left > 1 ? 's' : ''} to fit ${t.sessions - done > 1 ? 'them' : 'it'} in. The 5-minute version counts.`;
@@ -614,12 +617,12 @@ function renderToday() {
   if (tv) h += `<div class="banner"><b>${esc(tv.label || 'Travel')}.</b> ${esc(tv.note || 'The 5-minute Show Up counts. On flights and long drives, drink water and move every 1–2 hours.')}</div>`;
   if (c && c.error) h += `<div class="banner alert">${esc(c.error)}</div>`;
   // Water
-  const wPct = clamp(d.water / t.water, 0, 1.1) * 100 / 1.1;
-  h += `<div class="card"><div class="between"><div><div class="eyebrow" style="color:var(--water)">Water</div><div class="big num" style="margin-top:6px">${(d.water / 1000).toFixed(2)}<span class="unit">/ ${t.water / 1000} L</span></div></div>
+  const wTot = waterTotal(k), wHk = healthWater(k), wPct = clamp(wTot / t.water, 0, 1.1) * 100 / 1.1;
+  h += `<div class="card"><div class="between"><div><div class="eyebrow" style="color:var(--water)">Water</div><div class="big num" style="margin-top:6px">${(wTot / 1000).toFixed(2)}<span class="unit">/ ${t.water / 1000} L</span></div></div>
     <div class="btns"><button class="sbtn" onclick="addWater(250)">+250</button><button class="sbtn" onclick="addWater(500)">+500</button></div></div>
     <div class="track"><div class="fill" style="width:${wPct}%;background:var(--water)"></div>
-    ${(cfg().waterCheckpoints || []).map(([tm, ml]) => `<div class="tick ${d.water >= ml ? 'hit' : ''}" style="left:${ml / t.water * 100 / 1.1}%"><span>${ml / 1000} L · ${clockFromNight(nightMin(hm(tm))).replace(':00', '')}</span></div>`).join('')}</div>
-    <div class="between"><span class="tiny dim">Yeti Rambler holds about ${cfg().bottleMl || 750} mL</span><button class="tiny dim" onclick="addWater(-250)">Undo 250</button></div></div>`;
+    ${(cfg().waterCheckpoints || []).map(([tm, ml]) => `<div class="tick ${wTot >= ml ? 'hit' : ''}" style="left:${ml / t.water * 100 / 1.1}%"><span>${ml / 1000} L · ${clockFromNight(nightMin(hm(tm))).replace(':00', '')}</span></div>`).join('')}</div>
+    <div class="between"><span class="tiny dim">${wHk ? `${(wHk / 1000).toFixed(2)} L from Health · ` : ''}Yeti Rambler ≈ ${cfg().bottleMl || 750} mL</span><button class="tiny dim" onclick="addWater(-250)">Undo 250</button></div></div>`;
 
 
 
@@ -855,7 +858,7 @@ function renderTrends(focus) {
   }
 
   // Habit heat map
-  const rows = [['Water', d => dayLog(d).water >= t.water, 'var(--water)'],
+  const rows = [['Water', d => waterTotal(d) >= t.water, 'var(--water)'],
     ['Stack', d => chk('stack', d), 'var(--fuel)'], ['Session', d => sessionOn(d), 'var(--train)'], ['Up on time', d => chk('wake', d), 'var(--rhythm)']];
   const extra = (cfg().checklist || []).filter(i => !['stack', 'train', 'wake'].includes(i.id)).map(i => [i.short || i.label, d => isChecked(i, d), 'var(--t1)']);
   h += `<div class="card"><div class="cardhead"><h2>Consistency</h2><span class="tiny dim">last 21 days</span></div><div class="heat">`;
@@ -978,7 +981,7 @@ function scorecard() {
   const t = T(), k = today(), nn = recentNights(30);
   let sess = 0; for (let i = 1; i <= 4; i++) sess += sessionsInWeek(addDays(weekStart(k), -7 * i));
   const logged = Object.keys(S.logs).filter(d => d >= addDays(k, -29) && d < k);
-  const wat = avg(logged.map(d => S.logs[d].water).filter(v => v > 0));
+  const wDays = [...new Set([...logged, ...Object.keys(S.hk || {}).filter(d => d >= addDays(k, -29) && d < k)])], wat = avg(wDays.map(waterTotal).filter(v => v > 0));
   const base = (S.seed && S.seed.baseline) || {};
   const rows = [
     ['Weight', fmt(bodyAvg('w', k, 30)) + ' lb', base.weight, `→ ${t.weight}`],
@@ -1440,7 +1443,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796744126';
+const APP_VERSION = '1796744947';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
