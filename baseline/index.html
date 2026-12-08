@@ -312,7 +312,7 @@ const ls = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(
 /* ─────────── state ─────────── */
 // cfg + seed come from the private repo (read-only here). logs/errands/labs/reviews are written here.
 // body = daily Apple Health readings, accumulated so history outlives the Shortcut's 60-day window.
-const blank = () => ({ cfg: null, seed: null, logs: {}, errands: {}, labs: {}, reviews: {}, body: {}, routine: null, rdays: {}, healthUpdated: null, savedAt: 0 });
+const blank = () => ({ cfg: null, seed: null, logs: {}, errands: {}, labs: {}, reviews: {}, body: {}, routine: null, rdays: {}, notify: null, healthUpdated: null, savedAt: 0 });
 let S = Object.assign(blank(), ls.get(K.state, {}));
 delete S.oura;
 const cfg = () => S.cfg || DEFAULT_CFG;
@@ -369,6 +369,7 @@ function mergeRemote(R) {
   S.logs = mergeMap(S.logs, R.logs); S.errands = mergeMap(S.errands, R.errands);
   S.labs = mergeMap(S.labs, R.labs); S.reviews = mergeMap(S.reviews, R.reviews);
   S.rdays = mergeMap(S.rdays, R.rdays);
+  if (R.notify && (!S.notify || (R.notify.t || 0) > (S.notify.t || 0))) S.notify = R.notify;
   if (R.routine && (!S.routine || (R.routine.t || 0) > (S.routine.t || 0))) S.routine = R.routine;
   S.body = Object.assign({}, R.body || {}, S.body);
 }
@@ -1335,9 +1336,61 @@ function renderSettings() {
       <li>Add a second automation: <b>Time of Day</b> → 7:30 PM, Daily → Run Immediately → ${SHORTCUT_NAME}. Health data is only readable while the phone is unlocked, so the app trigger does most of the work.</li>
     </ol></details></div>`;
 
+  h += notifyCard();
   h += `<div class="card"><h2>About</h2><div class="small muted" style="margin-top:6px">Baseline fills the gaps between Oura, Show Up and Apple Health, and now holds your daily routine. Oura and Show Up stay the places to check your ring and do workouts. Last saved ${ago(S.savedAt)}${ss.pushedAt ? ', backed up ' + ago(ss.pushedAt) : ''}.</div>
     <div class="btns" style="margin-top:12px"><a class="sbtn ghost" style="text-decoration:none" href="../">Open Show Up</a><button class="sbtn ghost" onclick="if(confirm('Clear this phone\\'s copy? Your repo backup stays.')){localStorage.removeItem('${K.state}');location.reload()}">Clear local copy</button></div></div>`;
   $('#view').innerHTML = h;
+}
+/* ─────────── push notifications (sent by the Cloudflare relay) ─────────── */
+const NOTIFY_TYPES = [['stack', 'Morning stack', 'at 8:30 if still open'], ['water', 'Water', '10 am, 3 pm, 6:15 pm if behind'], ['lunch', 'Lunch', 'weekdays 12:15 if not logged'],
+  ['bed', 'Bedtime', '7:55 pm if wind-down is open'], ['showup', 'Show Up', 'early morning when behind for the week'], ['weigh', 'Weigh-in', 'after 3 days without one'], ['pr', 'New PR', 'after a Show Up session']];
+let pushInfo = null;
+const pushOn = () => localStorage.getItem('baseline_push') === '1';
+async function relayCall(path, method = 'GET', body) {
+  const r = await fetch(relay() + path, { method, headers: { Authorization: 'Bearer ' + ghToken(), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('Relay error ' + r.status)); return j;
+}
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function enablePush() {
+  try {
+    if (!('PushManager' in window) || !('serviceWorker' in navigator)) throw new Error('Open Baseline from your Home Screen icon to turn on notifications.');
+    if (!ghToken()) throw new Error('Add your GitHub token first.');
+    if ((await Notification.requestPermission()) !== 'granted') throw new Error('Notifications are blocked. Turn them on in iPhone Settings → Notifications → Baseline.');
+    const reg = await navigator.serviceWorker.ready, { publicKey } = await relayCall('/push/vapid');
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) { const cur = sub.options && sub.options.applicationServerKey; if (cur && btoa(String.fromCharCode(...new Uint8Array(cur))) !== btoa(String.fromCharCode(...unb64u(publicKey)))) { await sub.unsubscribe(); sub = null; } }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(publicKey) });
+    await relayCall('/push/subscribe', 'POST', { subscription: sub.toJSON() });
+    localStorage.setItem('baseline_push', '1');
+    await relayCall('/push/test', 'POST');
+    toast('Notifications on. Test sent.');
+  } catch (e) { toast(e.message.length > 60 ? 'Couldn\'t turn on notifications' : e.message); pushInfo = { error: e.message }; }
+  renderSettings();
+}
+async function disablePush() {
+  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) { await relayCall('/push/unsubscribe', 'POST', { endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch (e) {}
+  localStorage.removeItem('baseline_push'); toast('Notifications off'); renderSettings();
+}
+async function pushStatus() { try { pushInfo = await relayCall('/push/status'); } catch (e) { pushInfo = { error: e.message }; } if (tab === 'settings') renderSettings(); }
+function setNotify(id, v) { S.notify = Object.assign({}, S.notify || {}, { [id]: v, t: Date.now() }); save(); }
+async function copyRelay() {
+  try { const r = await fetch('../oura-relay/worker.js', { cache: 'no-store' }); await navigator.clipboard.writeText(await r.text()); toast('Relay code copied'); } catch (e) { location.href = '../oura-relay/worker.js'; }
+}
+function notifyCard() {
+  const on = pushOn(), N = S.notify || {}, i = pushInfo;
+  if (on && !i) setTimeout(pushStatus, 0);
+  const status = !on ? 'Off' : !i ? 'Checking…' : i.error ? esc(i.error) : !i.ghToken ? 'Relay is missing the GH_TOKEN secret (step 3 below).' : `On · ${i.devices} device${i.devices === 1 ? '' : 's'} · last check ${i.lastRun ? ago(Date.parse(i.lastRun)) : 'never (add the cron trigger, step 4)'}`;
+  return `<div class="card"><div class="between"><h2>Notifications</h2>${on ? `<button class="sbtn ghost" onclick="disablePush()">Turn off</button>` : `<button class="sbtn solid" onclick="enablePush()">Turn on</button>`}</div>
+    <div class="small muted" style="margin-top:6px">Only when you're behind. Each one at most once a day. Sent by your Cloudflare relay, which checks your data every 15 minutes.</div>
+    <div class="src" style="margin-top:6px"><span class="st" style="background:${on && i && !i.error && i.ghToken ? 'var(--train)' : on ? 'var(--fuel)' : 'var(--t4)'}"></span><div style="flex:1" class="small">${status}</div>${on ? '<button class="sbtn" onclick="relayCall(\'/push/test\',\'POST\').then(()=>toast(\'Test sent\')).catch(e=>toast(e.message))">Test</button>' : ''}</div>
+    ${NOTIFY_TYPES.map(([id, l, when]) => `<label class="chk" style="margin-top:10px"><input type="checkbox" ${N[id] === false ? '' : 'checked'} onchange="setNotify('${id}',this.checked)"><span>${l}<span class="tiny dim" style="display:block">${when}</span></span></label>`).join('')}
+    <details><summary>One-time Cloudflare setup (10 min)</summary><ol class="steps">
+      <li>Tap <button class="sbtn" style="padding:4px 10px" onclick="copyRelay()">Copy relay code</button>. Then on <b>dash.cloudflare.com</b> go to Workers &amp; Pages → <b>showup-oura</b> → <b>Edit code</b>. Select all, paste, and <b>Deploy</b>. (Oura keeps working.)</li>
+      <li>Storage &amp; Databases → <b>KV</b> → Create a namespace named <code>baseline-push</code>. Back in the worker: Settings → <b>Bindings</b> → Add → KV namespace. Variable name <code>PUSH</code>, namespace baseline-push.</li>
+      <li>Settings → <b>Variables and Secrets</b> → Add → type <b>Secret</b>, name <code>GH_TOKEN</code>, value: your GitHub token (the same one as above).</li>
+      <li>Settings → <b>Trigger events</b> (Cron Triggers) → Add → <code>*/15 * * * *</code> (every 15 minutes).</li>
+      <li>Open Baseline <b>from the Home Screen icon</b>, tap <b>Turn on</b> above, and allow notifications. A test notification should arrive.</li>
+    </ol></details></div>`;
 }
 function setToken(v) { localStorage.setItem(K.gh, v.trim()); ls.del(K.sync); ready = false; refreshAll(true); }
 
@@ -1366,7 +1419,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796741029';
+const APP_VERSION = '1796741425';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
