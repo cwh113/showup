@@ -644,13 +644,16 @@ function renderToday() {
   const lb = latestBody();
   if (!lb) h += `<div class="card"><h2>Body</h2><div class="small muted" style="margin-top:6px">Weight, body fat and your pace to ${t.weight} lb appear here once Wyze readings sync from Apple Health (the Baseline Sync shortcut).</div></div>`;
   if (lb) {
-    const w7 = bodyAvg('w', k, 7), bf7 = bodyAvg('bf', k, 7), ln7 = bodyAvg('lean', k, 7);
-    const w30p = bodyAvg('w', addDays(k, -30), 7), ln30p = bodyAvg('lean', addDays(k, -30), 7);
+    const a = lb.day; // anchor on the latest weigh-in so a few missed days don't blank the card
+    const w7 = bodyAvg('w', a, 7), bf7 = bodyAvg('bf', a, 7), ln7 = bodyAvg('lean', a, 7);
+    const w30p = bodyAvg('w', addDays(a, -30), 7), ln30p = bodyAvg('lean', addDays(a, -30), 7);
+    const gap = daysBetween(a, k);
     h += `<div class="card tap" onclick="go('trends','body')"><div class="cardhead"><h2>Body</h2><span class="tiny dim">7-day avg · Wyze · ${lb.day === k ? 'weighed today' : 'last ' + niceDay(lb.day)}</span></div>
+      ${gap >= 3 ? `<div class="banner" style="margin:0 0 12px">No weigh-in for ${gap} days. Step on the Wyze scale tomorrow morning.${gap >= 5 ? ' If you have been weighing in, check that the Wyze app is still writing to Apple Health.' : ''}</div>` : ''}
       <div class="grid3">
-        <div class="stat"><div class="eyebrow">Weight</div><div class="mid num">${fmt(w7)}<span class="unit">lb</span></div>${w30p ? `<div class="delta">${w7 - w30p >= 0 ? '+' : ''}${fmt(w7 - w30p)} vs 30d</div>` : ''}</div>
+        <div class="stat"><div class="eyebrow">Weight</div><div class="mid num">${fmt(w7)}<span class="unit">lb</span></div>${w30p != null && w7 != null ? `<div class="delta">${w7 - w30p >= 0 ? '+' : ''}${fmt(w7 - w30p)} vs 30d</div>` : ''}</div>
         <div class="stat"><div class="eyebrow">Body fat</div><div class="mid num">${fmt(bf7)}<span class="unit">%</span></div><div class="delta">goal ≤${t.bodyfat}%</div></div>
-        <div class="stat"><div class="eyebrow">Lean</div><div class="mid num">${fmt(ln7)}<span class="unit">lb</span></div>${ln30p ? `<div class="delta ${ln7 - ln30p >= -0.05 ? 'up' : 'down'}">${ln7 - ln30p >= -0.05 ? '+' : ''}${fmt(ln7 - ln30p)} vs 30d</div>` : ''}</div>
+        <div class="stat"><div class="eyebrow">Lean</div><div class="mid num">${fmt(ln7)}<span class="unit">lb</span></div>${ln30p != null && ln7 != null ? `<div class="delta ${ln7 - ln30p >= -0.05 ? 'up' : 'down'}">${ln7 - ln30p >= -0.05 ? '+' : ''}${fmt(ln7 - ln30p)} vs 30d</div>` : ''}</div>
       </div>${paceHtml(paceInfo())}</div>`;
   }
   $('#view').innerHTML = h;
@@ -662,7 +665,7 @@ function miniRing(p, color) {
 /* ── 1. Weight pace to goal: is the new weight actually coming? ──
    Least-squares slope of daily weigh-ins over the last 28 days (needs ≥ 8 readings over ≥ 14 days). */
 function slope(field, days) {
-  const k = today(), pts = [];
+  const lb = latestBody(), k = lb ? lb.day : today(), pts = [];
   for (let i = 0; i < days; i++) { const dk = addDays(k, -i), b = S.body[dk]; if (b && b[field] != null) pts.push([-i, b[field]]); }
   if (pts.length < 8 || (Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0]))) < 14) return null;
   const mx = avg(pts.map(p => p[0])), my = avg(pts.map(p => p[1]));
@@ -670,16 +673,17 @@ function slope(field, days) {
   return den ? num / den * 7 : null; // per week
 }
 function paceInfo() {
-  const t = T(), k = today(), w7 = bodyAvg('w', k, 7), rate = slope('w', 28), bfRate = slope('bf', 28), lo = t.paceMin || 0.25, hi = t.paceMax || 0.5;
+  const lb = latestBody(), t = T(), k = lb ? lb.day : today(), w7 = bodyAvg('w', k, 7), rate = slope('w', 28), bfRate = slope('bf', 28), lo = t.paceMin || 0.25, hi = t.paceMax || 0.5;
   if (w7 == null || rate == null) return { w7, rate: null };
   const toGo = t.weight - w7;
   let status, color, tip;
   if (toGo <= 0) { status = 'At goal'; color = 'var(--train)'; tip = 'Hold here and keep pushing body fat down.'; }
+  else if (rate < -0.1) { status = 'Losing'; color = 'var(--alert)'; tip = 'Weight is going down, not up. Eat more: a second shake, a bigger lunch, extra protein at dinner.'; }
   else if (rate < 0.1) { status = 'Stalled'; color = 'var(--fuel)'; tip = 'Add a second shake or a bigger lunch. Cook extra protein at dinner.'; }
   else if (rate < lo) { status = 'Slow'; color = 'var(--fuel)'; tip = 'A little under pace. Add a snack or a bigger lunch on training days.'; }
   else if (rate <= hi + 0.1) { status = 'On pace'; color = 'var(--train)'; tip = 'Right where you want it. Keep lifting so it lands as muscle.'; }
   else { status = 'Fast'; color = 'var(--fuel)'; tip = bfRate != null && bfRate > 0.1 ? 'Body fat is rising too. Ease back a little.' : 'Faster than planned. Watch body fat.'; }
-  const eta = toGo > 0 && rate > 0.05 ? addDays(k, Math.round(toGo / rate * 7)) : null;
+  const eta = toGo > 0 && rate > 0.05 ? addDays(today(), Math.round(toGo / rate * 7)) : null;
   return { w7, rate, bfRate, toGo, status, color, tip, eta, lo, hi };
 }
 function paceHtml(P) {
@@ -1345,7 +1349,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796740053';
+const APP_VERSION = '1796740363';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
