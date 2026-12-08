@@ -189,6 +189,12 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--ca
 .ri.on .box svg{opacity:1}
 .ri.on .nm{color:var(--t3);text-decoration:line-through;text-decoration-color:var(--t4)}
 .ri .nm{flex:1;min-width:0}
+.rh .ri:not(.on) .box{background:transparent;border-color:var(--t4)}
+.rh .ri:not(.on) .box svg{opacity:0}
+.rh .ri.sk .box{background:var(--card3);border-color:var(--line2)}
+.rh .ri.sk .box svg{display:none}
+.ri.sk .box::after{content:'';width:8px;height:2px;border-radius:1px;background:var(--t3)}
+.ri.sk .nm{color:var(--t3);font-style:italic}
 .ri .ds{color:var(--t3);font-size:12.5px;white-space:nowrap;padding-right:2px}
 .irow{display:flex;gap:6px;margin-bottom:6px;align-items:center}
 .irow input{padding:9px 10px}
@@ -936,16 +942,19 @@ function routineDay(k) {
 }
 function itemsHtml(x, k, st) {
   if (!x.items || !x.items.length) return '';
-  const on = rDay(k)[x.id + '__items'] || {}, n = x.items.filter(i => on[i.id]).length;
-  return `<div style="margin-top:6px">${x.items.map(i => `<div class="ri ${on[i.id] || st === 'done' ? 'on' : ''}" onclick="event.stopPropagation();itemToggle('${x.id}','${i.id}')"><span class="box">${ICON_CHECK}</span><span class="nm">${esc(i.name)}</span><span class="ds">${esc(i.dose || '')}</span></div>`).join('')}</div>
-    ${n > 0 && n < x.items.length && st !== 'done' ? `<span class="chipr">${n}/${x.items.length} taken</span>` : ''}`;
+  const on = rDay(k)[x.id + '__items'] || {}, none = !Object.keys(on).length;
+  const state = i => on[i.id] === 'skipped' ? 'sk' : on[i.id] || (st === 'done' && none) ? 'on' : '';
+  const taken = x.items.filter(i => state(i) === 'on').length, skipped = x.items.filter(i => state(i) === 'sk').length;
+  const chip = st === 'done' ? (skipped ? `${taken} taken · ${skipped} skipped` : '') : taken || skipped ? `${taken}/${x.items.length} taken${skipped ? ' · ' + skipped + ' skipped' : ''}` : '';
+  return `<div style="margin-top:6px">${x.items.map(i => { const s2 = state(i); return `<div class="ri ${s2}" onclick="event.stopPropagation();itemToggle('${x.id}','${i.id}')"><span class="box">${ICON_CHECK}</span><span class="nm">${esc(i.name)}</span><span class="ds">${s2 === 'sk' ? 'skipped' : esc(i.dose || '')}</span></div>`; }).join('')}</div>
+    ${chip ? `<span class="chipr">${chip}</span>` : ''}`;
 }
 function itemToggle(hid, iid) {
   const k = rDate || today(), x = rHabits().find(h => h.id === hid); if (!x) return;
   editRDay(k, d => {
     const on = Object.assign({}, d[hid + '__items'] || {});
     if (d[hid] === true && !Object.keys(on).length) x.items.forEach(i => { on[i.id] = d[hid + '__ts'] || new Date().toISOString(); }); // was checked as a whole
-    if (on[iid]) delete on[iid]; else on[iid] = new Date().toISOString();
+    if (on[iid] && on[iid] !== 'skipped') delete on[iid]; else on[iid] = new Date().toISOString();
     d[hid + '__items'] = on;
     if (d[hid] === 'skipped') { delete d[hid]; delete d[hid + '__reason']; }
     const all = x.items.every(i => on[i.id]);
@@ -964,7 +973,11 @@ function rToggle(id) {
     if (st === 'skipped' || st === 'done') { delete d[id]; delete d[id + '__reason']; delete d[id + '__ts']; delete d[id + '__items']; }
     else {
       const now = new Date().toISOString(); d[id] = true; d[id + '__ts'] = now;
-      if (x.items && x.items.length) { const on = Object.assign({}, d[id + '__items'] || {}); x.items.forEach(i => { if (!on[i.id]) on[i.id] = now; }); d[id + '__items'] = on; }
+      if (x.items && x.items.length) {
+        const on = Object.assign({}, d[id + '__items'] || {}), partial = x.items.some(i => on[i.id]);
+        x.items.forEach(i => { if (!on[i.id]) on[i.id] = partial ? 'skipped' : now; }); // some ticked → the rest weren't taken today
+        d[id + '__items'] = on;
+      }
     }
   });
   if (navigator.vibrate) navigator.vibrate(8);
@@ -1231,7 +1244,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796735694';
+const APP_VERSION = '1796736037';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
