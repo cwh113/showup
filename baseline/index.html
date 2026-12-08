@@ -181,6 +181,20 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--ca
 .pbar div{height:100%;background:var(--t1);border-radius:2px;transition:width .4s}
 .done-msg{text-align:center;padding:22px 10px 6px}
 .done-msg b{font-size:17px}
+/* sub-items (e.g. each pill in the morning stack) */
+.ri{display:flex;align-items:center;gap:9px;padding:6px 0 2px;font-size:13.5px;cursor:pointer}
+.ri .box{width:18px;height:18px}
+.ri .box svg{width:10px;height:10px}
+.ri.on .box{background:var(--t1);border-color:var(--t1)}
+.ri.on .box svg{opacity:1}
+.ri.on .nm{color:var(--t3);text-decoration:line-through;text-decoration-color:var(--t4)}
+.ri .nm{flex:1;min-width:0}
+.ri .ds{color:var(--t3);font-size:12.5px;white-space:nowrap;padding-right:2px}
+.irow{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.irow input{padding:9px 10px}
+.irow .ds{width:36%;flex:none}
+.chk{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px}
+.chk input{width:20px;height:20px;accent-color:var(--t1)}
 /* routine trends */
 .statg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .statg .card{margin:0}
@@ -908,6 +922,8 @@ function routineDay(k) {
       const st = rState(x, k), d = rDay(k), reason = d[x.id + '__reason'], ts = d[x.id + '__ts'];
       h += `<div class="rh ${st}"><div class="rbox" onclick="rToggle('${x.id}')"><span class="box">${ICON_CHECK}</span></div>
         <div class="rbody" onclick="rToggle('${x.id}')"><div class="rt">${esc(x.title)}</div>${x.sub ? `<div class="rs">${esc(x.sub)}</div>` : ''}${x.note ? `<div class="rn">${esc(x.note)}</div>` : ''}
+        ${itemsHtml(x, k, st)}
+        ${x.health && st !== 'skipped' ? `<a class="chipr" style="text-decoration:none;color:var(--t1)" href="x-apple-health://" onclick="event.stopPropagation()">Log in Health ↗</a>` : ''}
         ${st === 'skipped' && reason ? `<div class="chipr reason">${esc(reason)}</div>` : ''}
         ${st === 'auto' ? `<span class="chipr auto">✓ ${AUTO_TAG[x.auto] || 'Auto'}</span>` : ''}
         ${st === 'done' || st === 'skipped' ? `<button class="chipr" onclick="event.stopPropagation();openTime('${x.id}')">🕐 ${ts ? fmtTs(ts) : 'set time'}</button>` : ''}</div>
@@ -918,14 +934,38 @@ function routineDay(k) {
   if (done + skip === all.length && done > 0) h += `<div class="done-msg"><b>Routine complete.</b><div class="small dim">Every habit checked for ${isToday ? 'today' : 'this day'}.</div></div>`;
   return h + '<div style="height:12px"></div>';
 }
+function itemsHtml(x, k, st) {
+  if (!x.items || !x.items.length) return '';
+  const on = rDay(k)[x.id + '__items'] || {}, n = x.items.filter(i => on[i.id]).length;
+  return `<div style="margin-top:6px">${x.items.map(i => `<div class="ri ${on[i.id] || st === 'done' ? 'on' : ''}" onclick="event.stopPropagation();itemToggle('${x.id}','${i.id}')"><span class="box">${ICON_CHECK}</span><span class="nm">${esc(i.name)}</span><span class="ds">${esc(i.dose || '')}</span></div>`).join('')}</div>
+    ${n > 0 && n < x.items.length && st !== 'done' ? `<span class="chipr">${n}/${x.items.length} taken</span>` : ''}`;
+}
+function itemToggle(hid, iid) {
+  const k = rDate || today(), x = rHabits().find(h => h.id === hid); if (!x) return;
+  editRDay(k, d => {
+    const on = Object.assign({}, d[hid + '__items'] || {});
+    if (d[hid] === true && !Object.keys(on).length) x.items.forEach(i => { on[i.id] = d[hid + '__ts'] || new Date().toISOString(); }); // was checked as a whole
+    if (on[iid]) delete on[iid]; else on[iid] = new Date().toISOString();
+    d[hid + '__items'] = on;
+    if (d[hid] === 'skipped') { delete d[hid]; delete d[hid + '__reason']; }
+    const all = x.items.every(i => on[i.id]);
+    if (all && d[hid] !== true) { d[hid] = true; d[hid + '__ts'] = new Date().toISOString(); }
+    if (!all && d[hid] === true) { delete d[hid]; delete d[hid + '__ts']; }
+  });
+  if (navigator.vibrate) navigator.vibrate(6);
+  render();
+}
 function rShift(n) { const c = addDays(rDate || today(), n); if (c > today()) return; rDate = c === today() ? null : c; render(); }
 function rToggle(id) {
   const k = rDate || today(), x = rHabits().find(h => h.id === id); if (!x) return;
   const st = rState(x, k);
   if (st === 'auto') { toast('Logged by ' + (AUTO_TAG[x.auto] || 'another app')); return; }
   editRDay(k, d => {
-    if (st === 'skipped' || st === 'done') { delete d[id]; delete d[id + '__reason']; delete d[id + '__ts']; }
-    else { d[id] = true; d[id + '__ts'] = new Date().toISOString(); }
+    if (st === 'skipped' || st === 'done') { delete d[id]; delete d[id + '__reason']; delete d[id + '__ts']; delete d[id + '__items']; }
+    else {
+      const now = new Date().toISOString(); d[id] = true; d[id + '__ts'] = now;
+      if (x.items && x.items.length) { const on = Object.assign({}, d[id + '__items'] || {}); x.items.forEach(i => { if (!on[i.id]) on[i.id] = now; }); d[id + '__items'] = on; }
+    }
   });
   if (navigator.vibrate) navigator.vibrate(8);
   render();
@@ -967,7 +1007,7 @@ function routineEdit() {
     h += `<div class="rsec"><b style="color:${col}">${name}</b><span>${time}</span><button class="mini" style="margin-left:auto" onclick="openHabit(null,'${sec}')">+ Add</button></div><div class="rcard" data-sec="${sec}">`;
     rFor(sec).forEach(x => {
       h += `<div class="er" data-id="${x.id}"><div class="hd"><svg viewBox="0 0 16 16"><path d="M3 5h10M3 8h10M3 11h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
-        <div class="eb" onclick="openHabit('${x.id}')"><div>${esc(x.title)}</div><div>${x.link || x.auto ? `<span style="color:var(--train)">${x.auto ? 'Auto · ' : 'On Today · '}</span>` : ''}${esc(x.sub || '')}</div></div>
+        <div class="eb" onclick="openHabit('${x.id}')"><div>${esc(x.title)}${x.items && x.items.length ? ` <span class="tiny dim">· ${x.items.length} items</span>` : ''}</div><div>${x.link || x.auto ? `<span style="color:var(--train)">${x.auto ? 'Auto · ' : 'On Today · '}</span>` : ''}${esc(x.sub || '')}</div></div>
         <div class="ea"><button class="mini" onclick="openHabit('${x.id}')">Edit</button><button class="mini del" onclick="delHabit('${x.id}')">Delete</button></div></div>`;
     });
     h += `</div>`;
@@ -986,12 +1026,18 @@ function openHabit(id, sec) {
     <label class="f" for="hs">Details (optional)</label><input type="text" id="hs" value="${esc(x.sub || '')}" placeholder="Brands, dose, duration">
     <label class="f" for="hno">Note / reminder (optional)</label><input type="text" id="hno" value="${esc(x.note || '')}" placeholder="e.g. take with food">
     <label class="f" for="hsec">Section</label><select id="hsec">${SECTIONS.map(([s, n]) => `<option value="${s}" ${x.section === s ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <label class="f">Items (optional): each gets its own checkbox, like each pill in a stack</label>
+    <div id="hitems">${(x.items || []).map(itemRow).join('')}</div>
+    <button class="sbtn ghost" onclick="$('#hitems').insertAdjacentHTML('beforeend',itemRow({}));$('#hitems').lastElementChild.querySelector('input').focus()">+ Add item</button>
+    <label class="chk"><input type="checkbox" id="hhealth" ${x.health ? 'checked' : ''}>Show a "Log in Health" button</label>
     <div class="sb"><button class="sbtn ghost" onclick="closeSheet()">Cancel</button><button class="sbtn solid" onclick="saveHabit()">Save</button></div>`);
   if (!id) setTimeout(() => $('#hn') && $('#hn').focus(), 300);
 }
+const itemRow = it => `<div class="irow" data-iid="${esc(it.id || '')}"><input type="text" class="nm" value="${esc(it.name || '')}" placeholder="Name"><input type="text" class="ds" value="${esc(it.dose || '')}" placeholder="Dose"><button class="mini" onclick="const r=this.parentNode;if(r.previousElementSibling)r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="mini del" onclick="this.parentNode.remove()">✕</button></div>`;
 function saveHabit() {
   const title = $('#hn').value.trim(); if (!title) return $('#hn').focus();
-  const v = { title, sub: $('#hs').value.trim(), note: $('#hno').value.trim(), section: $('#hsec').value }, list = rHabits().map(h => Object.assign({}, h));
+  const items = [...document.querySelectorAll('#hitems .irow')].map((r, i) => ({ id: r.dataset.iid || 'i' + Date.now().toString(36) + i, name: r.querySelector('.nm').value.trim(), dose: r.querySelector('.ds').value.trim() })).filter(i => i.name);
+  const v = { title, sub: $('#hs').value.trim(), note: $('#hno').value.trim(), section: $('#hsec').value, items: items.length ? items : undefined, health: $('#hhealth').checked || undefined }, list = rHabits().map(h => Object.assign({}, h));
   if (sheetId) { const i = list.findIndex(h => h.id === sheetId); if (i > -1) list[i] = Object.assign(list[i], v); }
   else list.push(Object.assign({ id: 'h_' + Date.now() }, v));
   setHabits(list); closeSheet(); render();
