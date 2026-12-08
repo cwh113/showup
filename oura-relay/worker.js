@@ -115,7 +115,14 @@ function dueNudges(S, su, health, now) {
     const day = md ? `${md[3]}-${pad(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(md[1]) + 1)}-${pad(md[2])}` : ds.slice(0, 10);
     body[day] = Object.assign({}, body[day], { w: 1 });
   });
-  const autoDone = h => h.auto === 'showup' ? sessionOn(k) : h.auto === 'weigh' ? !!(body[k] && body[k].w != null) : false;
+  const hk = Object.assign({}, S.hk || {}); // other Health types logged per day (e.g. biotin from the Multivitamin shortcut)
+  String((health && health.samples) || '').split(';').forEach(e => {
+    const bar = e.indexOf('|'); if (bar < 0) return; const type = e.slice(0, bar).trim().toLowerCase(); if (/weight|fat|lean/.test(type)) return;
+    const ds = e.slice(bar + 1, e.lastIndexOf('=')).trim(), md = ds.match(/^([A-Za-z]{3})[a-z]* (\d{1,2}), (\d{4})/);
+    const day = md ? `${md[3]}-${pad(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(md[1]) + 1)}-${pad(md[2])}` : ds.slice(0, 10);
+    hk[day] = Object.assign({}, hk[day], { [type]: 1 });
+  });
+  const autoDone = h => h.auto === 'showup' ? sessionOn(k) : h.auto === 'weigh' ? !!(body[k] && body[k].w != null) : h.auto === 'health' ? !!(hk[k] && hk[k][String(h.healthType || '').toLowerCase()] != null) : false;
   const done = h => rday[h.id] === true || autoDone(h);
   const open = h => !done(h) && rday[h.id] !== 'skipped';
   const linked = id => habits.filter(h => h.link === id);
@@ -134,6 +141,9 @@ function dueNudges(S, su, health, now) {
     const last = i === cps.length - 1, at = last ? hm(tm) - 45 : hm(tm);
     if (water < (last ? ml - 400 : ml)) add('water' + i, 'Water', last ? `${((ml - water) / 1000).toFixed(1)} L to go before the ${clock(hm(tm))} fluid cutoff.` : `${(water / 1000).toFixed(1)} L so far. Aim for ${ml / 1000} L by ${clock(hm(tm))}.`, at, at + 90);
   });
+  // Multivitamin with dinner
+  const multi = linked('multi');
+  if (multi.length && !chk('multi')) add('multi', 'Multivitamin', 'Take your multivitamin with dinner. Logging it in your Multivitamin shortcut checks it off.', hm('18:30'), hm('19:45'));
   // Lunch (weekdays)
   if (now.dow >= 1 && now.dow <= 5 && linked('lunch').length && !chk('lunch')) add('lunch', 'Lunch', 'Lunch block: leftovers, a Chipotle bowl with double meat, or the desk-drawer shake.', hm('12:15'), hm('14:00'));
   // Bedtime

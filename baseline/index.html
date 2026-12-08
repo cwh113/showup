@@ -312,7 +312,7 @@ const ls = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(
 /* ─────────── state ─────────── */
 // cfg + seed come from the private repo (read-only here). logs/errands/labs/reviews are written here.
 // body = daily Apple Health readings, accumulated so history outlives the Shortcut's 60-day window.
-const blank = () => ({ cfg: null, seed: null, logs: {}, errands: {}, labs: {}, reviews: {}, body: {}, routine: null, rdays: {}, notify: null, healthUpdated: null, savedAt: 0 });
+const blank = () => ({ hk: {}, cfg: null, seed: null, logs: {}, errands: {}, labs: {}, reviews: {}, body: {}, routine: null, rdays: {}, notify: null, healthUpdated: null, savedAt: 0 });
 let S = Object.assign(blank(), ls.get(K.state, {}));
 delete S.oura;
 const cfg = () => S.cfg || DEFAULT_CFG;
@@ -372,6 +372,7 @@ function mergeRemote(R) {
   if (R.notify && (!S.notify || (R.notify.t || 0) > (S.notify.t || 0))) S.notify = R.notify;
   if (R.routine && (!S.routine || (R.routine.t || 0) > (S.routine.t || 0))) S.routine = R.routine;
   S.body = Object.assign({}, R.body || {}, S.body);
+  S.hk = Object.assign({}, R.hk || {}, S.hk || {});
 }
 async function pushState() {
   if (!ready || !ghToken() || busy) return;
@@ -435,6 +436,7 @@ function ingestHealth(H) {
       const type = e.slice(0, bar).trim().toLowerCase(), rest = e.slice(bar + 1).trim();
       const key = /fat/.test(type) ? 'bodyfat' : /lean/.test(type) ? 'lean' : /weight|mass/.test(type) ? 'weight' : null;
       if (key) by[key].push(rest);
+      else { const d = parseSeries(rest); for (const day in d) { S.hk = S.hk || {}; S.hk[day] = Object.assign({}, S.hk[day], { [type]: d[day] }); } } // e.g. "biotin" from the Multivitamin shortcut
     });
     H = Object.assign({}, H, { weight: by.weight.join(';'), bodyfat: by.bodyfat.join(';'), lean: by.lean.join(';') });
   }
@@ -999,12 +1001,13 @@ function rAuto(h, k) {
   if (h.auto === 'showup') return sessionOn(k);
   if (h.auto === 'weigh') return !!(S.body[k] && S.body[k].w != null);
   if (h.auto === 'wake') return autoCheck('wake', k) === true;
+  if (h.auto === 'health') return !!(S.hk && S.hk[k] && S.hk[k][String(h.healthType || '').toLowerCase()] != null);
   return false;
 }
 function rState(h, k) { const v = rDay(k)[h.id]; if (v === true) return 'done'; if (v === 'skipped') return 'skipped'; return rAuto(h, k) ? 'auto' : ''; }
 const rDone = (h, k) => { const s = rState(h, k); return s === 'done' || s === 'auto'; };
 const linkedHabits = id => rHabits().filter(h => h.link === id);
-const AUTO_TAG = { showup: 'Show Up', weigh: 'Wyze', wake: 'Oura' };
+const AUTO_TAG = { showup: 'Show Up', weigh: 'Wyze', wake: 'Oura', health: 'Health' };
 const fmtTs = iso => { if (!iso) return null; const d = new Date(iso), h = d.getHours(); return `${h % 12 || 12}:${pad(d.getMinutes())} ${h < 12 ? 'am' : 'pm'}`; };
 const fmtMins = m => { if (m == null) return '–'; const h = Math.floor(m / 60) % 24, mn = Math.round(m % 60); return `${h % 12 || 12}:${pad(mn)} ${h < 12 ? 'am' : 'pm'}`; };
 function friendly(k) {
@@ -1164,6 +1167,8 @@ function openHabit(id, sec) {
     <div id="hitems">${(x.items || []).map(itemRow).join('')}</div>
     <button class="sbtn ghost" onclick="$('#hitems').insertAdjacentHTML('beforeend',itemRow({}));$('#hitems').lastElementChild.querySelector('input').focus()">+ Add item</button>
     <label class="chk"><input type="checkbox" id="hhealth" ${x.health ? 'checked' : ''}>Show a "Log in Health" button</label>
+    <label class="f" for="hht">Auto-complete when this Apple Health type is logged (optional)</label><input type="text" id="hht" value="${esc(x.auto === 'health' ? x.healthType || '' : '')}" placeholder="e.g. Biotin" autocapitalize="words" ${x.auto && x.auto !== 'health' ? 'disabled' : ''}>
+    <div class="tiny dim" style="margin-top:6px">${x.auto && x.auto !== 'health' ? 'This habit already completes from ' + (AUTO_TAG[x.auto] || 'another app') + '.' : 'Also add that type to the Baseline Sync shortcut (a Find Health Samples + Add to Variable pair).'}</div>
     <div class="sb"><button class="sbtn ghost" onclick="closeSheet()">Cancel</button><button class="sbtn solid" onclick="saveHabit()">Save</button></div>`);
   if (!id) setTimeout(() => $('#hn') && $('#hn').focus(), 300);
 }
@@ -1171,7 +1176,9 @@ const itemRow = it => `<div class="irow" data-iid="${esc(it.id || '')}"><input t
 function saveHabit() {
   const title = $('#hn').value.trim(); if (!title) return $('#hn').focus();
   const items = [...document.querySelectorAll('#hitems .irow')].map((r, i) => ({ id: r.dataset.iid || 'i' + Date.now().toString(36) + i, name: r.querySelector('.nm').value.trim(), dose: r.querySelector('.ds').value.trim() })).filter(i => i.name);
+  const ht = $('#hht') && !$('#hht').disabled ? $('#hht').value.trim() : null;
   const v = { title, sub: $('#hs').value.trim(), note: $('#hno').value.trim(), section: $('#hsec').value, items: items.length ? items : undefined, health: $('#hhealth').checked || undefined }, list = rHabits().map(h => Object.assign({}, h));
+  if (ht !== null) { v.auto = ht ? 'health' : undefined; v.healthType = ht || undefined; }
   if (sheetId) { const i = list.findIndex(h => h.id === sheetId); if (i > -1) list[i] = Object.assign(list[i], v); }
   else list.push(Object.assign({ id: 'h_' + Date.now() }, v));
   setHabits(list); closeSheet(); render();
@@ -1343,7 +1350,7 @@ function renderSettings() {
 }
 /* ─────────── push notifications (sent by the Cloudflare relay) ─────────── */
 const NOTIFY_TYPES = [['stack', 'Morning stack', 'at 8:30 if still open'], ['water', 'Water', '10 am, 3 pm, 6:15 pm if behind'], ['lunch', 'Lunch', 'weekdays 12:15 if not logged'],
-  ['bed', 'Bedtime', '7:55 pm if wind-down is open'], ['showup', 'Show Up', 'early morning when behind for the week'], ['weigh', 'Weigh-in', 'after 3 days without one'], ['pr', 'New PR', 'after a Show Up session']];
+  ['multi', 'Multivitamin', '6:30 pm if not logged'], ['bed', 'Bedtime', '7:55 pm if wind-down is open'], ['showup', 'Show Up', 'early morning when behind for the week'], ['weigh', 'Weigh-in', 'after 3 days without one'], ['pr', 'New PR', 'after a Show Up session']];
 let pushInfo = null;
 const pushOn = () => localStorage.getItem('baseline_push') === '1';
 async function relayCall(path, method = 'GET', body) {
@@ -1419,7 +1426,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796741425';
+const APP_VERSION = '1796742082';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
