@@ -291,7 +291,7 @@ const weekStart = k => addDays(k, -parseKey(k).getDay()); // Sunday, to match Sh
 const daysBetween = (a, b) => Math.round((parseKey(b) - parseKey(a)) / 864e5);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const avg = a => { const x = a.filter(v => v != null && isFinite(v)); return x.length ? x.reduce((s, v) => s + v, 0) / x.length : null; };
-const fmt = (v, d = 1) => v == null || !isFinite(v) ? '–' : (+v).toFixed(d);
+const fmt = (v, d = 1) => v == null || !isFinite(v) ? '–' : (Math.abs(v) < 0.5 * 10 ** -d ? 0 : +v).toFixed(d);
 const hm = s => { const [h, m] = String(s).split(':').map(Number); return h * 60 + (m || 0); };
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 // Night clock: minutes after noon, so 9 pm = 540 and 5 am = 1020 sit on one axis.
@@ -318,7 +318,7 @@ const dayLog = (k = today()) => S.logs[k] || { water: 0, protein: 0, checks: {},
 function editDay(k, fn) { const d = JSON.parse(JSON.stringify(dayLog(k))); fn(d); d.t = Date.now(); S.logs[k] = d; save(); }
 
 const DEFAULT_CFG = {
-  targets: { weight: 165, bodyfat: 15, lean: 140, onset: '21:00', wake: '05:00', wakeGrace: 30, sessions: 3, protein: 130, water: 3000 },
+  targets: { weight: 165, bodyfat: 15, lean: 140, onset: '21:00', wake: '05:00', wakeGrace: 30, bed: '20:30', paceMin: 0.25, paceMax: 0.5, sessions: 3, water: 3000 },
   waterCheckpoints: [['10:00', 1000], ['15:00', 2000], ['19:00', 3000]],
   checklist: [
     { id: 'wake', label: 'Up on time', auto: 'wake' },
@@ -578,6 +578,7 @@ function renderToday() {
   const c = oura(), n = nightFor(k);
   let h = `<div class="head"><div><div class="eyebrow">${DOW[dt.getDay()]} · ${niceDay(k)}</div><h1>Today</h1></div>
     ${ph ? `<span class="pill"><span class="dot" style="background:var(--t1)"></span>${esc(ph.short || ph.name)}</span>` : ''}</div>`;
+  h += bedtimeCard();
   // Water
   const wPct = clamp(d.water / t.water, 0, 1.1) * 100 / 1.1;
   h += `<div class="card"><div class="between"><div><div class="eyebrow" style="color:var(--water)">Water</div><div class="big num" style="margin-top:6px">${(d.water / 1000).toFixed(2)}<span class="unit">/ ${t.water / 1000} L</span></div></div>
@@ -607,6 +608,7 @@ function renderToday() {
         <div class="stat"><div class="eyebrow">HRV</div><div class="mid num" style="color:var(--heart)">${n.hrv ?? '–'}<span class="unit">ms</span></div></div>
         <div class="stat"><div class="eyebrow">Low HR</div><div class="mid num">${n.rhr ?? '–'}<span class="unit">bpm</span></div></div>
       </div>
+      ${streakHtml()}
       <div class="tiny dim" style="margin-top:12px">Targets: asleep by ${clockFromNight(nightMin(hm(t.onset)))}, up at ${clockFromNight(nightMin(hm(t.wake)))}${ss ? ` · Sleep score ${ss}` : ''}</div></div>`;
   } else if (ouraToken()) h += `<div class="card"><h2>Last night</h2><div class="empty">No sleep from Oura yet today. Open the Oura app so the ring syncs.</div></div>`;
 
@@ -627,6 +629,7 @@ function renderToday() {
 
   // Body
   const lb = latestBody();
+  if (!lb) h += `<div class="card"><h2>Body</h2><div class="small muted" style="margin-top:6px">Weight, body fat and your pace to ${t.weight} lb appear here once Wyze readings sync from Apple Health (the Baseline Sync shortcut).</div></div>`;
   if (lb) {
     const w7 = bodyAvg('w', k, 7), bf7 = bodyAvg('bf', k, 7), ln7 = bodyAvg('lean', k, 7);
     const w30p = bodyAvg('w', addDays(k, -30), 7), ln30p = bodyAvg('lean', addDays(k, -30), 7);
@@ -634,14 +637,107 @@ function renderToday() {
       <div class="grid3">
         <div class="stat"><div class="eyebrow">Weight</div><div class="mid num">${fmt(w7)}<span class="unit">lb</span></div>${w30p ? `<div class="delta">${w7 - w30p >= 0 ? '+' : ''}${fmt(w7 - w30p)} vs 30d</div>` : ''}</div>
         <div class="stat"><div class="eyebrow">Body fat</div><div class="mid num">${fmt(bf7)}<span class="unit">%</span></div><div class="delta">goal ≤${t.bodyfat}%</div></div>
-        <div class="stat"><div class="eyebrow">Lean</div><div class="mid num">${fmt(ln7)}<span class="unit">lb</span></div>${ln30p ? `<div class="delta ${ln7 - ln30p >= 0 ? 'up' : 'down'}">${ln7 - ln30p >= 0 ? '+' : ''}${fmt(ln7 - ln30p)} vs 30d</div>` : ''}</div>
-      </div>${goalBar(w7)}</div>`;
+        <div class="stat"><div class="eyebrow">Lean</div><div class="mid num">${fmt(ln7)}<span class="unit">lb</span></div>${ln30p ? `<div class="delta ${ln7 - ln30p >= -0.05 ? 'up' : 'down'}">${ln7 - ln30p >= -0.05 ? '+' : ''}${fmt(ln7 - ln30p)} vs 30d</div>` : ''}</div>
+      </div>${paceHtml(paceInfo())}</div>`;
   }
   $('#view').innerHTML = h;
 }
 function miniRing(p, color) {
   const r = 24, c = 2 * Math.PI * r; p = clamp(p || 0, 0, 1);
   return `<svg viewBox="0 0 56 56" style="transform:rotate(-90deg)"><circle cx="28" cy="28" r="${r}" fill="none" stroke="${C.track}" stroke-width="6"/><circle class="ring-arc" cx="28" cy="28" r="${r}" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}"/></svg>`;
+}
+/* ── 1. Weight pace to goal: is the new weight actually coming? ──
+   Least-squares slope of daily weigh-ins over the last 28 days (needs ≥ 8 readings over ≥ 14 days). */
+function slope(field, days) {
+  const k = today(), pts = [];
+  for (let i = 0; i < days; i++) { const dk = addDays(k, -i), b = S.body[dk]; if (b && b[field] != null) pts.push([-i, b[field]]); }
+  if (pts.length < 8 || (Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0]))) < 14) return null;
+  const mx = avg(pts.map(p => p[0])), my = avg(pts.map(p => p[1]));
+  const num = pts.reduce((a, [x, y]) => a + (x - mx) * (y - my), 0), den = pts.reduce((a, [x]) => a + (x - mx) ** 2, 0);
+  return den ? num / den * 7 : null; // per week
+}
+function paceInfo() {
+  const t = T(), k = today(), w7 = bodyAvg('w', k, 7), rate = slope('w', 28), bfRate = slope('bf', 28), lo = t.paceMin || 0.25, hi = t.paceMax || 0.5;
+  if (w7 == null || rate == null) return { w7, rate: null };
+  const toGo = t.weight - w7;
+  let status, color, tip;
+  if (toGo <= 0) { status = 'At goal'; color = 'var(--train)'; tip = 'Hold here and keep pushing body fat down.'; }
+  else if (rate < 0.1) { status = 'Stalled'; color = 'var(--fuel)'; tip = 'Add a second shake or a bigger lunch. Cook extra protein at dinner.'; }
+  else if (rate < lo) { status = 'Slow'; color = 'var(--fuel)'; tip = 'A little under pace. Add a snack or a bigger lunch on training days.'; }
+  else if (rate <= hi + 0.1) { status = 'On pace'; color = 'var(--train)'; tip = 'Right where you want it. Keep lifting so it lands as muscle.'; }
+  else { status = 'Fast'; color = 'var(--fuel)'; tip = bfRate != null && bfRate > 0.1 ? 'Body fat is rising too. Ease back a little.' : 'Faster than planned. Watch body fat.'; }
+  const eta = toGo > 0 && rate > 0.05 ? addDays(k, Math.round(toGo / rate * 7)) : null;
+  return { w7, rate, bfRate, toGo, status, color, tip, eta, lo, hi };
+}
+function paceHtml(P) {
+  const t = T();
+  if (P.rate == null) return `<div class="tiny dim" style="margin-top:14px">Pace to ${t.weight} lb shows after about 2 weeks of Wyze weigh-ins.</div>${goalBar(P.w7)}`;
+  const mo = k => { const d = parseKey(k); return `${MON[d.getMonth()]} ${d.getFullYear()}`; };
+  return `<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><div class="between"><span class="eyebrow">Pace to ${t.weight} lb</span><span class="small" style="color:${P.color};font-weight:600">${P.status}</span></div>
+    <div class="row" style="margin-top:8px;align-items:baseline"><span class="mid num">${P.rate >= 0 ? '+' : ''}${P.rate.toFixed(2)}</span><span class="unit">lb/week</span><span class="tiny dim" style="margin-left:auto">target +${P.lo}–${P.hi}</span></div>
+    ${goalBar(P.w7)}<div class="small muted" style="margin-top:8px">${P.eta ? `At this pace: ${t.weight} lb around <b style="color:var(--t1)">${mo(P.eta)}</b>. ` : ''}${esc(P.tip)}</div></div>`;
+}
+
+/* ── 2. Strength from Show Up's set logs: best set per session → estimated 1-rep max (Epley) ── */
+function strengthData() {
+  const su = showup(); if (!su || !su.history) return [];
+  const lifts = {};
+  Object.keys(su.history).sort().forEach(d => {
+    const h = su.history[d]; if (!h || !h.done || !h.log) return;
+    (h.log.entries || []).forEach(e => {
+      if (!e.ex || !e.sets || !e.sets.length || e.extra) return;
+      const weighted = e.sets.some(x => x.w), score = x => weighted ? (x.w || 0) * (1 + (x.r || 0) / 30) : (x.r || 0);
+      const top = e.sets.reduce((a, x) => score(x) > score(a) ? x : a, e.sets[0]);
+      const L = lifts[e.ex] || (lifts[e.ex] = { id: e.ex, name: e.name, weighted, unit: e.unit, pts: [] });
+      L.pts.push({ day: d, v: score(top), top });
+    });
+  });
+  return Object.values(lifts).map(L => {
+    const first = L.pts[0].v, last = L.pts[L.pts.length - 1].v, best = Math.max(...L.pts.map(p => p.v));
+    return Object.assign(L, { change: first ? (last - first) / first : 0, pr: L.pts.length > 1 && last >= best && last > first, n: L.pts.length, last: L.pts[L.pts.length - 1] });
+  }).sort((a, b) => (b.weighted - a.weighted) || (b.n - a.n));
+}
+function strengthCard() {
+  const L = strengthData(); if (!L.length) return '';
+  const multi = L.filter(x => x.n > 1 && x.weighted), idx = multi.length ? avg(multi.map(x => x.change)) : null;
+  const fmtTop = x => { const t = x.last.top; return t.w ? `${t.w} lb × ${t.r}` : `${t.r}${/plank|hang|hold/i.test(x.name) ? ' s' : ' reps'}`; };
+  const spark = x => {
+    if (x.pts.length < 2) return '<span class="tiny dim">1 session</span>';
+    const vs = x.pts.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs), W = 70, H = 22;
+    const pts = vs.map((v, i) => `${(i / (vs.length - 1) * W).toFixed(1)},${(H - 3 - (hi > lo ? (v - lo) / (hi - lo) : .5) * (H - 6)).toFixed(1)}`).join(' ');
+    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="overflow:visible"><polyline points="${pts}" fill="none" stroke="${C.train}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  };
+  return `<div class="card" id="strength"><div class="cardhead"><h2>Strength</h2><span class="tiny dim">from Show Up set logs</span></div>
+    ${idx != null ? `<div class="row" style="align-items:baseline;margin-bottom:6px"><span class="big num" style="color:${idx >= 0 ? 'var(--train)' : 'var(--fuel)'}">${idx >= 0 ? '+' : ''}${Math.round(idx * 100)}%</span><span class="small muted">estimated strength since your first logged session</span></div>` : '<div class="small muted" style="margin-bottom:6px">Trends appear once a lift has 2+ sessions.</div>'}
+    ${L.slice(0, 10).map(x => `<div class="src"><div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.name)}${x.pr ? ' <span class="tiny" style="color:var(--train);font-weight:700">PR</span>' : ''}</div>
+      <div class="tiny dim">${fmtTop(x)}${x.n > 1 ? ` · ${x.change >= 0 ? '+' : ''}${Math.round(x.change * 100)}% · ${x.n} sessions` : ''}</div></div>${spark(x)}</div>`).join('')}
+    <div class="tiny dim" style="margin-top:8px">Weighted lifts use estimated 1-rep max (weight × (1 + reps/30)), so more reps at the same weight counts as progress.</div></div>`;
+}
+
+/* ── 3. Sleep rhythm: 5:30 wake streak + evening countdown ── */
+function wakeStreak() {
+  const c = oura(); if (!c || !c.nights || !c.nights.length) return null;
+  const lim = nightMin(hm(T().wake)) + (T().wakeGrace || 30), ok = {}; c.nights.forEach(n => { ok[n.day] = n.wake <= lim; });
+  let k = today(); if (ok[k] === undefined) k = addDays(k, -1);
+  let cur = 0; while (ok[k] === true) { cur++; k = addDays(k, -1); }
+  let best = 0, run = 0, prev = null;
+  Object.keys(ok).sort().forEach(d => { run = ok[d] ? (prev && ok[prev] && daysBetween(prev, d) === 1 ? run + 1 : 1) : 0; best = Math.max(best, run); prev = d; });
+  const last14 = Array.from({ length: 14 }, (_, i) => ok[addDays(today(), i - 13)]);
+  return { cur, best, last14, lim };
+}
+function streakHtml() {
+  const s = wakeStreak(); if (!s) return '';
+  return `<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><div class="between"><span class="eyebrow">Up by ${clockFromNight(s.lim)} streak</span><span class="tiny dim">best ${s.best} in 75 days</span></div>
+    <div class="row" style="margin-top:8px"><span class="mid num" style="color:${s.cur ? 'var(--rhythm)' : 'var(--t3)'}">${s.cur}<span class="unit">day${s.cur === 1 ? '' : 's'}</span></span>
+    <span style="display:flex;gap:3px;margin-left:auto">${s.last14.map(v => `<i style="width:9px;height:16px;border-radius:3px;background:${v === true ? 'var(--rhythm)' : v === false ? 'var(--card3)' : 'transparent'};${v === undefined ? 'border:1px dashed var(--line2)' : ''}"></i>`).join('')}</span></div></div>`;
+}
+function bedtimeCard() {
+  const m = nowMin(), bed = hm(T().bed || '20:30'); if (m < bed - 90 || m > bed + 90) return '';
+  const left = bed - m, d = dayLog(), all = rHabits().filter(x => x.section === 'evening'), open = all.filter(x => !rDone(x, today()) && rState(x, today()) !== 'skipped');
+  return `<div class="card" style="border-color:var(--rhythm)"><div class="between"><div><div class="eyebrow" style="color:var(--rhythm)">${left > 0 ? 'Lights out in' : 'Past bedtime by'}</div>
+      <div class="big num" style="margin-top:6px">${Math.floor(Math.abs(left) / 60) ? Math.floor(Math.abs(left) / 60) + '<span class="unit">h</span> ' : ''}${Math.abs(left) % 60}<span class="unit">min</span></div></div>
+      <div class="small muted" style="text-align:right">In bed by ${clockFromNight(nightMin(bed))}<br>Up at ${clockFromNight(nightMin(hm(T().wake)))}</div></div>
+    <div class="small muted" style="margin-top:10px">${left > 0 ? (open.length ? `Still open: ${open.slice(0, 4).map(x => esc(x.title)).join(' · ')}` : 'Wind-down done. Read until you\'re sleepy.') : 'Phone down, light off. Tomorrow\'s 5:00 wake is what moves this earlier.'}</div></div>`;
 }
 function goalBar(w) {
   const sd = (S.seed && S.seed.startWeight) || null, goal = T().weight; if (w == null || !sd) return '';
@@ -708,6 +804,8 @@ function renderTrends(focus) {
   for (let i = 9; i >= 0; i--) { const ws = addDays(ws0, -7 * i); weeks.push([ws, sessionsInWeek(ws)]); }
   h += `<div class="card"><div class="cardhead"><h2>Training</h2><span class="tiny dim">Show Up sessions / week${showupStage() ? ' · stage ' + showupStage() : ''}</span></div>${barChart(weeks, t.sessions)}
     ${showup() ? '' : '<div class="empty">Connect GitHub in Settings to read Show Up.</div>'}</div>`;
+
+  h += strengthCard();
 
   // HRV & RHR
   const n60 = recentNights(60);
@@ -1235,7 +1333,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796736754';
+const APP_VERSION = '1796737950';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
