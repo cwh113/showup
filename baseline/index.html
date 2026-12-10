@@ -1127,15 +1127,27 @@ function usualTime(h) {
   if (ms.length >= 3) { ms.sort((a, b) => a - b); return ms[Math.floor(ms.length / 2)]; }
   return { morning: hm('06:00'), midday: hm('12:00'), evening: hm('20:00') }[h.section] || hm('20:00');
 }
-// Check-off time: now for today; the habit's usual time when filling in a past day.
-function stampFor(x, k) { if (k === today()) return new Date().toISOString(); const t = parseKey(k); t.setHours(0, usualTime(x), 0, 0); return t.toISOString(); }
+// Evening of day k, from Oura: "in bed" = the time you got into bed (the night Oura files under the next day);
+// other evening habits without a time in their name = 5 minutes before that. Returns minutes after midnight of k (can pass 24:00).
+const isInBed = h => h.id === 'kindle' || /in bed/i.test(h.title || '');
+function ouraBedMin(k) { const n = nightFor(addDays(k, 1)); return n && n.bed != null ? n.bed + 720 : null; }
+function timeOn(h, k) {
+  if (h.section === 'evening') {
+    const bed = ouraBedMin(k);
+    if (bed != null) { if (isInBed(h)) return bed; if (!/\d{1,2}:\d{2}/.test(h.title || '')) return bed - 5; }
+  }
+  return usualTime(h);
+}
+// Check-off time: now for today; for a past day, the Oura-based or usual time.
+function stampFor(x, k) { if (k === today()) return new Date().toISOString(); const t = parseKey(k); t.setHours(0, timeOn(x, k), 0, 0); return t.toISOString(); }
 let cuSel = new Set();
 function openCatchUp() {
   const k = catchUpDay(), L = rHabits().filter(x => !rDone(x, k) && rState(x, k) !== 'skipped');
   const ev = L.filter(x => x.section === 'evening'), other = L.filter(x => x.section !== 'evening');
   cuSel = new Set(ev.map(x => x.id)); // evening pre-selected: most nights it all happened, you just didn't log it
-  const row = x => `<button class="check ${cuSel.has(x.id) ? 'on' : ''}" data-cu="${x.id}" onclick="cuSel.has('${x.id}')?cuSel.delete('${x.id}'):cuSel.add('${x.id}');this.classList.toggle('on')"><span class="box">${ICON_CHECK}</span><span class="lbl">${esc(x.title)}</span><span class="tag">${clockFromNight(nightMin(usualTime(x)))}</span></button>`;
-  sheet(`<h3>Catch up: ${esc(friendly(k))}</h3><div class="small muted">Untick anything you didn't do. Each one is logged at its usual time.</div>
+  const row = x => `<button class="check ${cuSel.has(x.id) ? 'on' : ''}" data-cu="${x.id}" onclick="cuSel.has('${x.id}')?cuSel.delete('${x.id}'):cuSel.add('${x.id}');this.classList.toggle('on')"><span class="box">${ICON_CHECK}</span><span class="lbl">${esc(x.title)}</span><span class="tag">${clockFromNight(nightMin(timeOn(x, k) % 1440))}</span></button>`;
+  const bedM = ouraBedMin(k);
+  sheet(`<h3>Catch up: ${esc(friendly(k))}</h3><div class="small muted">Untick anything you didn't do. ${bedM != null ? `Oura has you in bed at <b style="color:var(--t1)">${clockFromNight(nightMin(bedM % 1440))}</b>. Evening habits are logged just before that.` : 'Each one is logged at its usual time.'}</div>
     ${ev.length ? `<div class="eyebrow" style="margin:14px 0 2px;color:var(--rhythm)">Evening</div>${ev.map(row).join('')}` : ''}
     ${other.length ? `<div class="eyebrow" style="margin:14px 0 2px">Earlier that day</div>${other.map(row).join('')}` : ''}
     <div class="sb"><button class="sbtn ghost" onclick="saveCatchUp(true)">Save, skip the rest</button><button class="sbtn solid" onclick="saveCatchUp(false)">Save</button></div>`);
@@ -1144,7 +1156,7 @@ function saveCatchUp(skipRest) {
   const k = catchUpDay(), L = rHabits().filter(x => !rDone(x, k) && rState(x, k) !== 'skipped');
   editRDay(k, d => L.forEach(x => {
     if (cuSel.has(x.id)) {
-      const t = parseKey(k); t.setHours(0, usualTime(x), 0, 0); const iso = t.toISOString();
+      const iso = stampFor(x, k);
       d[x.id] = true; d[x.id + '__ts'] = iso; delete d[x.id + '__reason'];
       if (x.items && x.items.length) { const on = Object.assign({}, d[x.id + '__items'] || {}); x.items.forEach(i => { if (!on[i.id]) on[i.id] = iso; }); d[x.id + '__items'] = on; }
     } else if (skipRest) { d[x.id] = 'skipped'; d[x.id + '__reason'] = 'Not done'; d[x.id + '__ts'] = new Date().toISOString(); }
@@ -1490,7 +1502,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796909676';
+const APP_VERSION = '1796910049';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
