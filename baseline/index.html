@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default" id="sbar">
@@ -36,11 +36,12 @@
   --alertText:#a3271b; --nav:rgba(255,255,255,.86);
 }}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
+html,body{height:100%;overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-input,textarea{font:inherit;color:var(--t1)}
+input,textarea,select{font:inherit;color:var(--t1);font-size:16px!important}
 a{color:var(--t1)}
 .num{font-variant-numeric:tabular-nums}
+#scroller{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
 .view{padding:calc(var(--safe-top) + 14px) 16px calc(var(--safe-bottom) + 96px);max-width:560px;margin:0 auto}
 .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--t3);font-weight:600}
 .muted{color:var(--t2)} .dim{color:var(--t3)} .small{font-size:13px} .tiny{font-size:11.5px}
@@ -266,7 +267,7 @@ nav svg{width:24px;height:24px}
 </style>
 </head>
 <body>
-<div id="view" class="view"></div>
+<div id="scroller"><div id="view" class="view"></div></div>
 <nav id="nav"></nav>
 <div id="toast" class="toast"></div>
 <script>
@@ -647,19 +648,19 @@ function renderToday() {
       <div class="tiny dim" style="margin-top:12px">Targets: asleep by ${clockFromNight(nightMin(hm(t.onset)))}, up at ${clockFromNight(nightMin(hm(t.wake)))}${ss ? ` · Sleep score ${ss}` : ''}</div></div>`;
   } else if (ouraToken()) h += `<div class="card"><h2>Last night</h2><div class="empty">No sleep from Oura yet today. Open the Oura app so the ring syncs.</div></div>`;
 
-  // Routine: progress + what's next (the full list lives on the Routine tab)
-  const rAll = rHabits(), rN = rAll.filter(x => rDone(x, k)).length;
+  // Routine: one progress bar per part of the day (the list itself lives on the Routine tab)
+  const rAll = rHabits();
   if (rAll.length) {
-    const mins = nowMin(), sec = mins < hm('11:00') ? 'morning' : mins < hm('17:00') ? 'midday' : 'evening';
-    const open = x => !rDone(x, k) && rState(x, k) !== 'skipped';
-    const next = [...rAll.filter(x => x.section === sec && open(x)), ...rAll.filter(x => x.section !== sec && open(x))].slice(0, 3);
-    h += `<div class="card"><div class="cardhead"><h2>Routine</h2><span class="tiny dim num">${rN}/${rAll.length}</span></div>
-      <div class="pbar" style="margin-bottom:6px"><div style="width:${rN / rAll.length * 100}%"></div></div>`;
-    if (next.length) {
-      h += `<div class="eyebrow" style="margin:12px 0 2px">Up next</div>`;
-      next.forEach(x => { h += `<button class="check" onclick="quickToggle('${x.id}')"><span class="box">${ICON_CHECK}</span><span class="lbl">${esc(x.title)}</span><span class="tag">${esc(x.section)}</span></button>`; });
-    } else h += `<div class="small muted" style="margin-top:12px">Routine complete for today.</div>`;
-    h += `<button class="between" style="width:100%;border-top:1px solid var(--line);padding:12px 2px 0;margin-top:4px" onclick="rMode='today';rDate=null;go('routine')"><span class="small muted">Full routine</span><span class="dim">›</span></button></div>`;
+    const rN = rAll.filter(x => rDone(x, k) || rState(x, k) === 'skipped').length, cu = catchUpList();
+    h += `<div class="card tap" onclick="rMode='today';rDate=null;go('routine')"><div class="cardhead"><h2>Routine</h2><span class="tiny dim num">${rN}/${rAll.length} ›</span></div>`;
+    SECTIONS.forEach(([sec, name, , col]) => {
+      const L = rFor(sec); if (!L.length) return;
+      const n = L.filter(x => rDone(x, k) || rState(x, k) === 'skipped').length;
+      h += `<div style="margin-top:12px"><div class="between small"><span style="color:${col};font-weight:600">${name}</span><span class="num muted">${n}/${L.length}</span></div>
+        <div class="track" style="margin:7px 0 0;height:6px"><div class="fill" style="width:${n / L.length * 100}%;background:${col}"></div></div></div>`;
+    });
+    if (cu.length) h += `<button class="sbtn" style="width:100%;margin-top:16px" onclick="event.stopPropagation();openCatchUp()">Last night: ${cu.length} not logged · Catch up</button>`;
+    h += `</div>`;
   }
 
   // Body
@@ -1052,6 +1053,7 @@ function routineDay(k) {
     <button class="tiny dim" onclick="rReset()">Reset day</button></div>
     <div class="row" style="margin-top:14px"><div class="pbar"><div style="width:${all.length ? done / all.length * 100 : 0}%"></div></div><span class="small num muted">${done} / ${all.length}${skip ? ' · ' + skip + ' skipped' : ''}</span></div>
     ${isToday ? '' : '<div class="tiny dim" style="margin-top:10px">Editing a past day. Changes save automatically.</div>'}</div>`;
+  if (isToday) { const cu = catchUpList(); if (cu.length) h += `<button class="banner" style="display:flex;justify-content:space-between;width:100%;text-align:left" onclick="openCatchUp()"><span><b>Last night:</b> ${cu.length} evening habit${cu.length > 1 ? 's' : ''} not logged</span><span style="color:var(--t1);font-weight:600">Catch up ›</span></button>`; }
   if (!all.length) return h + `<div class="empty">${S.cfg ? 'No habits yet. Add some in Edit.' : 'Connect GitHub in Settings to load your routine.'}</div>`;
   SECTIONS.forEach(([sec, name, time, col]) => {
     const list = rFor(sec); if (!list.length) return;
@@ -1083,11 +1085,11 @@ function itemToggle(hid, iid) {
   editRDay(k, d => {
     const on = Object.assign({}, d[hid + '__items'] || {});
     if (d[hid] === true && !Object.keys(on).length) x.items.forEach(i => { on[i.id] = d[hid + '__ts'] || new Date().toISOString(); }); // was checked as a whole
-    if (on[iid] && on[iid] !== 'skipped') delete on[iid]; else on[iid] = new Date().toISOString();
+    if (on[iid] && on[iid] !== 'skipped') delete on[iid]; else on[iid] = stampFor(x, k);
     d[hid + '__items'] = on;
     if (d[hid] === 'skipped') { delete d[hid]; delete d[hid + '__reason']; }
     const all = x.items.every(i => on[i.id] || itemAuto(i, k));
-    if (all && d[hid] !== true) { d[hid] = true; d[hid + '__ts'] = new Date().toISOString(); }
+    if (all && d[hid] !== true) { d[hid] = true; d[hid + '__ts'] = stampFor(x, k); }
     if (!all && d[hid] === true) { delete d[hid]; delete d[hid + '__ts']; }
   });
   if (navigator.vibrate) navigator.vibrate(6);
@@ -1107,6 +1109,48 @@ function rRow(x, k) {
   return h;
 }
 const rExpanded = new Set();
+/* Morning catch-up: yesterday's habits that were never checked (mostly the evening, when the phone is put away). */
+const catchUpDay = () => addDays(today(), -1);
+function catchUpList() {
+  if (nowMin() >= hm('14:00')) return []; // only offered in the morning and early afternoon
+  const k = catchUpDay(); return rHabits().filter(x => x.section === 'evening' && !rDone(x, k) && rState(x, k) !== 'skipped');
+}
+// When it's logged the next morning, record each habit at its usual time (median of recent check-offs), not the time of the catch-up.
+const SEC_WIN = { morning: [hm('04:00'), hm('11:30')], midday: [hm('10:30'), hm('17:00')], evening: [hm('16:30'), hm('23:59')] };
+function usualTime(h) {
+  // 1. a time written in the habit's name: "Stop fluids, 7:00 pm", "In bed by 8:30"
+  const tm = String(h.title).match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+  if (tm) { let hh = +tm[1] % 12; if (/pm/i.test(tm[3] || '') || (!tm[3] && h.section !== 'morning')) hh += 12; return hh * 60 + +tm[2]; }
+  // 2. the median of recent check-offs made that same day, in that part of the day (ignores next-morning catch-ups)
+  const [lo, hi] = SEC_WIN[h.section] || [0, 1440], ms = [];
+  for (let i = 1; i <= 30; i++) { const dk = addDays(today(), -i), ts = rDay(dk)[h.id + '__ts']; if (!ts) continue; const d = new Date(ts), m = d.getHours() * 60 + d.getMinutes(); if (dkey(d) === dk && m >= lo && m <= hi) ms.push(m); }
+  if (ms.length >= 3) { ms.sort((a, b) => a - b); return ms[Math.floor(ms.length / 2)]; }
+  return { morning: hm('06:00'), midday: hm('12:00'), evening: hm('20:00') }[h.section] || hm('20:00');
+}
+// Check-off time: now for today; the habit's usual time when filling in a past day.
+function stampFor(x, k) { if (k === today()) return new Date().toISOString(); const t = parseKey(k); t.setHours(0, usualTime(x), 0, 0); return t.toISOString(); }
+let cuSel = new Set();
+function openCatchUp() {
+  const k = catchUpDay(), L = rHabits().filter(x => !rDone(x, k) && rState(x, k) !== 'skipped');
+  const ev = L.filter(x => x.section === 'evening'), other = L.filter(x => x.section !== 'evening');
+  cuSel = new Set(ev.map(x => x.id)); // evening pre-selected: most nights it all happened, you just didn't log it
+  const row = x => `<button class="check ${cuSel.has(x.id) ? 'on' : ''}" data-cu="${x.id}" onclick="cuSel.has('${x.id}')?cuSel.delete('${x.id}'):cuSel.add('${x.id}');this.classList.toggle('on')"><span class="box">${ICON_CHECK}</span><span class="lbl">${esc(x.title)}</span><span class="tag">${clockFromNight(nightMin(usualTime(x)))}</span></button>`;
+  sheet(`<h3>Catch up: ${esc(friendly(k))}</h3><div class="small muted">Untick anything you didn't do. Each one is logged at its usual time.</div>
+    ${ev.length ? `<div class="eyebrow" style="margin:14px 0 2px;color:var(--rhythm)">Evening</div>${ev.map(row).join('')}` : ''}
+    ${other.length ? `<div class="eyebrow" style="margin:14px 0 2px">Earlier that day</div>${other.map(row).join('')}` : ''}
+    <div class="sb"><button class="sbtn ghost" onclick="saveCatchUp(true)">Save, skip the rest</button><button class="sbtn solid" onclick="saveCatchUp(false)">Save</button></div>`);
+}
+function saveCatchUp(skipRest) {
+  const k = catchUpDay(), L = rHabits().filter(x => !rDone(x, k) && rState(x, k) !== 'skipped');
+  editRDay(k, d => L.forEach(x => {
+    if (cuSel.has(x.id)) {
+      const t = parseKey(k); t.setHours(0, usualTime(x), 0, 0); const iso = t.toISOString();
+      d[x.id] = true; d[x.id + '__ts'] = iso; delete d[x.id + '__reason'];
+      if (x.items && x.items.length) { const on = Object.assign({}, d[x.id + '__items'] || {}); x.items.forEach(i => { if (!on[i.id]) on[i.id] = iso; }); d[x.id + '__items'] = on; }
+    } else if (skipRest) { d[x.id] = 'skipped'; d[x.id + '__reason'] = 'Not done'; d[x.id + '__ts'] = new Date().toISOString(); }
+  }));
+  toast(`Logged ${cuSel.size} for ${friendly(k).split(' · ')[0]}`); closeSheet(); render();
+}
 function rShift(n) { const c = addDays(rDate || today(), n); if (c > today()) return; rDate = c === today() ? null : c; render(); }
 function rToggle(id) {
   const k = rDate || today(), x = rHabits().find(h => h.id === id); if (!x) return;
@@ -1115,7 +1159,7 @@ function rToggle(id) {
   editRDay(k, d => {
     if (st === 'skipped' || st === 'done') { delete d[id]; delete d[id + '__reason']; delete d[id + '__ts']; delete d[id + '__items']; }
     else {
-      const now = new Date().toISOString(); d[id] = true; d[id + '__ts'] = now;
+      const now = stampFor(x, k); d[id] = true; d[id + '__ts'] = now;
       if (x.items && x.items.length) {
         const on = Object.assign({}, d[id + '__items'] || {}), partial = x.items.some(i => on[i.id] || itemAuto(i, k));
         x.items.forEach(i => { if (!on[i.id]) on[i.id] = itemAuto(i, k) ? now : partial ? 'skipped' : now; }); // some ticked → the rest weren't taken today
@@ -1369,7 +1413,7 @@ function renderSettings() {
 }
 /* ─────────── push notifications (sent by the Cloudflare relay) ─────────── */
 const NOTIFY_TYPES = [['stack', 'Morning stack', 'at 8:30 if still open'], ['water', 'Water', '10 am, 3 pm, 6:15 pm if behind'], ['lunch', 'Lunch', 'weekdays 12:15 if not logged'],
-  ['multi', 'Multivitamin', '6:30 pm if not logged'], ['bed', 'Bedtime', '7:55 pm if wind-down is open'], ['showup', 'Show Up', 'early morning when behind for the week'], ['weigh', 'Weigh-in', 'after 3 days without one'], ['pr', 'New PR', 'after a Show Up session']];
+  ['multi', 'Multivitamin', '6:30 pm if not logged'], ['bed', 'Bedtime', '7:55 pm if wind-down is open'], ['catchup', 'Catch up', '6:45 am if last night wasn\'t logged'], ['showup', 'Show Up', 'early morning when behind for the week'], ['weigh', 'Weigh-in', 'after 3 days without one'], ['pr', 'New PR', 'after a Show Up session']];
 let pushInfo = null;
 const pushOn = () => localStorage.getItem('baseline_push') === '1';
 async function relayCall(path, method = 'GET', body) {
@@ -1429,13 +1473,14 @@ const TABS = [
   ['plan', 'Plan', '<rect x="4.5" y="3.5" width="15" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'],
   ['settings', 'Settings', '<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>']
 ];
-function go(t, f) { tab = t; focusId = f || null; render(); if (!f) window.scrollTo(0, 0); }
+const scroller = () => document.getElementById('scroller');
+function go(t, f) { tab = t; focusId = f || null; render(); if (!f) scroller().scrollTop = 0; }
 function render() {
   readPalette();
   $('#nav').innerHTML = TABS.map(([id, l, ic]) => `<button class="${tab === id ? 'on' : ''}" onclick="go('${id}')"><svg viewBox="0 0 24 24">${ic}</svg>${l}</button>`).join('');
-  const sy = window.scrollY;
+  const sy = scroller().scrollTop;
   if (tab === 'today') renderToday(); else if (tab === 'routine') renderRoutine(); else if (tab === 'trends') renderTrends(focusId); else if (tab === 'plan') renderPlan(); else renderSettings();
-  if (!focusId) window.scrollTo(0, sy);
+  if (!focusId) scroller().scrollTop = sy;
   focusId = null;
 }
 async function refreshAll(announce) { await pullAll(announce); await ouraRefresh(announce); render(); }
@@ -1445,7 +1490,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796745811';
+const APP_VERSION = '1796909676';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;

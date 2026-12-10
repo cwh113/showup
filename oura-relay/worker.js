@@ -155,6 +155,10 @@ function dueNudges(S, su, health, now) {
   // Multivitamin with dinner
   const multi = linked('multi');
   if (multi.length && !chk('multi')) add('multi', 'Multivitamin', 'Take your multivitamin with dinner. Logging it in your Multivitamin shortcut checks it off.', hm('18:30'), hm('19:45'));
+  // Last night's evening habits not logged (phone was put away) → catch up in the morning
+  const yk = addDays(k, -1), yday = (S.rdays || {})[yk] || {};
+  const missed = habits.filter(h => h.section === 'evening' && yday[h.id] !== true && yday[h.id] !== 'skipped');
+  if (missed.length >= 2) add('catchup', 'Catch up on last night', `${missed.length} evening habits not logged. Open Baseline and tap Catch up.`, hm('06:45'), hm('09:00'));
   // Lunch (weekdays)
   if (now.dow >= 1 && now.dow <= 5 && linked('lunch').length && !chk('lunch')) add('lunch', 'Lunch', 'Lunch block: leftovers, a Chipotle bowl with double meat, or the desk-drawer shake.', hm('12:15'), hm('14:00'));
   // Bedtime
