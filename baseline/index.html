@@ -1283,7 +1283,8 @@ function openHabit(id, sec) {
 const itemRow = it => `<div class="irow" data-iid="${esc(it.id || '')}"><input type="text" class="nm" value="${esc(it.name || '')}" placeholder="Name"><input type="text" class="ds" value="${esc(it.dose || '')}" placeholder="Dose"><button class="mini" onclick="const r=this.parentNode;if(r.previousElementSibling)r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="mini del" onclick="this.parentNode.remove()">✕</button><input type="text" class="hr" value="${esc(it.healthType || '')}" placeholder="Auto from Health (optional), e.g. Vitamin D 125" style="flex-basis:100%;font-size:13px;padding:7px 10px"><input type="text" class="tg" value="${esc(it.tag || '')}" placeholder="NFC tag (optional), e.g. creatine" autocapitalize="off" autocorrect="off" style="flex-basis:100%;font-size:13px;padding:7px 10px"></div>`;
 function saveHabit() {
   const title = $('#hn').value.trim(); if (!title) return $('#hn').focus();
-  const items = [...document.querySelectorAll('#hitems .irow')].map((r, i) => ({ id: r.dataset.iid || 'i' + Date.now().toString(36) + i, name: r.querySelector('.nm').value.trim(), dose: r.querySelector('.ds').value.trim(), healthType: r.querySelector('.hr').value.trim() || undefined, tag: r.querySelector('.tg').value.trim().toLowerCase() || undefined })).filter(i => i.name);
+  const prevItems = ((sheetId && rHabits().find(h => h.id === sheetId)) || {}).items || [];
+  const items = [...document.querySelectorAll('#hitems .irow')].map((r, i) => Object.assign({}, prevItems.find(p => p.id && p.id === r.dataset.iid) || {}, { id: r.dataset.iid || 'i' + Date.now().toString(36) + i, name: r.querySelector('.nm').value.trim(), dose: r.querySelector('.ds').value.trim(), healthType: r.querySelector('.hr').value.trim() || undefined, tag: r.querySelector('.tg').value.trim().toLowerCase() || undefined })).filter(i => i.name);
   const ht = $('#hht') && !$('#hht').disabled ? $('#hht').value.trim() : null;
   const v = { title, sub: $('#hs').value.trim(), note: $('#hno').value.trim(), section: $('#hsec').value, items: items.length ? items : undefined, health: $('#hhealth').checked || undefined, tag: $('#htag').value.trim().toLowerCase() || undefined }, list = rHabits().map(h => Object.assign({}, h));
   if (ht !== null) { v.auto = ht ? 'health' : undefined; v.healthType = ht || undefined; }
@@ -1554,7 +1555,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796951779';
+const APP_VERSION = '1796953516';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;

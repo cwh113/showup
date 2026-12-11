@@ -113,7 +113,9 @@ async function isOwner(auth) {
 
 /* ═════════════ NFC tags: tap → taps.json (Baseline applies them to the routine when it opens) ═════════════ */
 // A habit or an item carries tag: 'creatine'. One tag can sit on several habits (brushing teeth morning,
-// midday and evening); the tap goes to the open one whose part of the day it is. Same logic lives in Baseline.
+// midday and evening); the tap goes to the open one whose part of the day it is.
+// Optional on each target: tagTime '4:00-9:00' (its own hours instead of the section's; may wrap past midnight),
+// tagLabel (what the notification says), tagOnce (either/or: once any target is done, later taps say "already").
 const TAP_WIN = { morning: [240, 690], midday: [630, 1020], evening: [990, 1680] }; // minutes; evening runs to 4 am
 const normTag = s => String(s || '').trim().toLowerCase();
 function tapTargets(S, tag) {
@@ -144,16 +146,23 @@ function applyTap(S, t) {
   d.t = Date.parse(t.at); S.rdays = Object.assign({}, S.rdays, { [t.day]: d });
   return true;
 }
+const tmin = s => { const [h, m] = String(s).trim().split(':').map(Number); return h * 60 + (m || 0); };
+function tapWin(x) {
+  const t = (x.i && x.i.tagTime) || (!x.i && x.h.tagTime);
+  if (t && /^\s*\d{1,2}(:\d{2})?\s*-\s*\d{1,2}(:\d{2})?\s*$/.test(t)) { let [a, b] = t.split('-').map(tmin); if (a < 240) a += 1440; if (b <= a) b += 1440; return [a, b]; }
+  return TAP_WIN[x.h.section] || [0, 1680];
+}
 function resolveTap(S, tag, now, atIso) {
   let day = now.day, m = now.min;
   if (m < 240) { day = addDays(day, -1); m += 1440; } // 12–4 am still counts as last night
   const c = tapTargets(S, tag);
   if (!c.length) return { ok: false, msg: `No habit has the tag “${tag}” yet. Add it in Baseline → Routine → Edit.` };
   const rday = (S.rdays || {})[day] || {}, open = c.filter(x => !tapDone(rday, x));
-  const label = x => x.i ? x.i.name : x.h.title, when = clock(m % 1440);
-  if (!open.length) return { ok: true, already: true, msg: `Already logged today: ${label(c[0])}` };
-  const inWin = open.filter(x => { const w = TAP_WIN[x.h.section] || [0, 1680]; return m >= w[0] && m <= w[1]; });
-  const pick = inWin[0] || open.filter(x => (TAP_WIN[x.h.section] || [0])[0] <= m).pop(); // never a later part of the day (a double tap mustn't log midday's)
+  const label = x => (x.i ? x.i.tagLabel : x.h.tagLabel) || (x.i ? x.i.name : x.h.title), when = clock(m % 1440);
+  const doneOne = c.find(x => !open.includes(x));
+  if (!open.length || (doneOne && c.some(x => x.i ? x.i.tagOnce : x.h.tagOnce))) return { ok: true, already: true, msg: `Already logged today: ${label(doneOne || c[0])}` };
+  const inWin = open.filter(x => { const w = tapWin(x); return m >= w[0] && m < w[1]; });
+  const pick = inWin[0] || open.filter(x => tapWin(x)[0] <= m).pop(); // never a later part of the day (a double tap mustn't log midday's)
   if (!pick) return { ok: true, already: true, msg: `Already logged: ${label(c.find(x => !open.includes(x)) || c[0])}` };
   return { ok: true, msg: `✓ ${label(pick)} · ${when}`, tap: { id: atIso + '-' + tag, tag, at: atIso, day, habit: pick.h.id, item: pick.i ? pick.i.id : undefined, label: label(pick) } };
 }
