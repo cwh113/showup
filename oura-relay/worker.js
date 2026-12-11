@@ -36,6 +36,18 @@ export default {
       return new Response(r.body, { status: r.status, headers: { ...cors, 'Content-Type': 'application/json' } });
     }
 
+    // ── NFC tag taps (an iPhone Shortcuts NFC automation calls /tap?tag=creatine) ──
+    if (url.pathname === '/tap') {
+      const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+      try {
+        const auth = req.headers.get('Authorization');
+        if (!(await isOwner(auth))) return json({ ok: false, msg: 'Not authorized. Check the token in the shortcut.' }, 401);
+        let tag = url.searchParams.get('tag');
+        if (!tag && req.method === 'POST') tag = ((await req.json().catch(() => ({}))) || {}).tag;
+        return json(await recordTap(auth.slice(7), tag));
+      } catch (e) { return json({ ok: false, msg: String(e && e.message || e) }, 500); }
+    }
+
     // ── Push ──
     if (url.pathname.startsWith('/push/')) {
       const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -99,7 +111,80 @@ async function isOwner(auth) {
   return r.ok;
 }
 
-// Pure function: given your data and the local time, which nudges are due? 
+/* ═════════════ NFC tags: tap → taps.json (Baseline applies them to the routine when it opens) ═════════════ */
+// A habit or an item carries tag: 'creatine'. One tag can sit on several habits (brushing teeth morning,
+// midday and evening); the tap goes to the open one whose part of the day it is. Same logic lives in Baseline.
+const TAP_WIN = { morning: [240, 690], midday: [630, 1020], evening: [990, 1680] }; // minutes; evening runs to 4 am
+const normTag = s => String(s || '').trim().toLowerCase();
+function tapTargets(S, tag) {
+  const habits = (S.routine && S.routine.habits) || (S.cfg && S.cfg.routineDefaults) || [], out = [];
+  habits.forEach(h => { if (normTag(h.tag) === tag) out.push({ h }); (h.items || []).forEach(i => { if (normTag(i.tag) === tag) out.push({ h, i }); }); });
+  return out;
+}
+function tapDone(rday, c) {
+  const on = rday[c.h.id + '__items'] || {};
+  if (c.i) return (!!on[c.i.id] && on[c.i.id] !== 'skipped') || (rday[c.h.id] === true && !Object.keys(on).length);
+  return rday[c.h.id] === true;
+}
+// Writes one resolved tap into a day (same shape as checking it in the app). Returns false if it was already done.
+function applyTap(S, t) {
+  const h = ((S.routine && S.routine.habits) || []).find(x => x.id === t.habit); if (!h) return false;
+  if ((((S.rdays || {})[t.day] || {}).t || 0) >= Date.parse(t.at)) return false; // Baseline already saw this day after the tap
+  const d = Object.assign({}, (S.rdays || {})[t.day] || {}), c = { h, i: t.item ? (h.items || []).find(i => i.id === t.item) : null };
+  if (t.item && !c.i) return false;
+  if (tapDone(d, c)) return false;
+  if (d[h.id] === 'skipped') { delete d[h.id]; delete d[h.id + '__reason']; }
+  if (c.i) {
+    const on = Object.assign({}, d[h.id + '__items'] || {}); on[c.i.id] = t.at; d[h.id + '__items'] = on;
+    if (h.items.every(i => on[i.id] && on[i.id] !== 'skipped') && d[h.id] !== true) { d[h.id] = true; d[h.id + '__ts'] = t.at; }
+  } else {
+    d[h.id] = true; d[h.id + '__ts'] = t.at;
+    if (h.items && h.items.length) { const on = Object.assign({}, d[h.id + '__items'] || {}); h.items.forEach(i => { if (!on[i.id]) on[i.id] = t.at; }); d[h.id + '__items'] = on; }
+  }
+  d.t = Date.parse(t.at); S.rdays = Object.assign({}, S.rdays, { [t.day]: d });
+  return true;
+}
+function resolveTap(S, tag, now, atIso) {
+  let day = now.day, m = now.min;
+  if (m < 240) { day = addDays(day, -1); m += 1440; } // 12–4 am still counts as last night
+  const c = tapTargets(S, tag);
+  if (!c.length) return { ok: false, msg: `No habit has the tag “${tag}” yet. Add it in Baseline → Routine → Edit.` };
+  const rday = (S.rdays || {})[day] || {}, open = c.filter(x => !tapDone(rday, x));
+  const label = x => x.i ? x.i.name : x.h.title, when = clock(m % 1440);
+  if (!open.length) return { ok: true, already: true, msg: `Already logged today: ${label(c[0])}` };
+  const inWin = open.filter(x => { const w = TAP_WIN[x.h.section] || [0, 1680]; return m >= w[0] && m <= w[1]; });
+  const pick = inWin[0] || open.filter(x => (TAP_WIN[x.h.section] || [0])[0] <= m).pop(); // never a later part of the day (a double tap mustn't log midday's)
+  if (!pick) return { ok: true, already: true, msg: `Already logged: ${label(c.find(x => !open.includes(x)) || c[0])}` };
+  return { ok: true, msg: `✓ ${label(pick)} · ${when}`, tap: { id: atIso + '-' + tag, tag, at: atIso, day, habit: pick.h.id, item: pick.i ? pick.i.id : undefined, label: label(pick) } };
+}
+const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/\s/g, '')), c => c.charCodeAt(0)));
+const b64utf8 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(o); };
+async function ghFile(path, token) {
+  const r = await fetch(`https://api.github.com/repos/${REPO}/contents/${path}`, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'baseline-relay' } });
+  if (r.status === 404) return { sha: null, data: null };
+  if (!r.ok) throw new Error('GitHub ' + r.status + ' reading ' + path);
+  const j = await r.json(); return { sha: j.sha, data: JSON.parse(unb64(j.content || '')) };
+}
+async function recordTap(token, rawTag) {
+  const tag = normTag(rawTag); if (!tag) return { ok: false, msg: 'No tag given. The URL should end with ?tag=creatine' };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const [{ data: S }, tf] = await Promise.all([ghFile('baseline.json', token), ghFile('taps.json', token)]);
+    if (!S) return { ok: false, msg: 'Could not read baseline.json.' };
+    const taps = (tf.data && tf.data.taps) || [];
+    taps.forEach(t => applyTap(S, t)); // taps Baseline hasn't picked up yet still count
+    const res = resolveTap(S, tag, localNow(), new Date().toISOString());
+    if (!res.tap) return res;
+    const body = JSON.stringify({ taps: [...taps, res.tap].slice(-300) }, null, 1);
+    const r = await fetch(`https://api.github.com/repos/${REPO}/contents/taps.json`, { method: 'PUT',
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'baseline-relay', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Tap: ' + tag, content: b64utf8(body), sha: tf.sha || undefined }) });
+    if (r.ok) return { ok: true, msg: res.msg, habit: res.tap.habit, item: res.tap.item };
+    if (r.status !== 409 && r.status !== 422) return { ok: false, msg: 'GitHub ' + r.status + ' saving the tap.' };
+  }
+  return { ok: false, msg: 'Two taps at once. Tap again.' };
+}
+
+// Pure function: given your data and the local time, which nudges are due?
 function dueNudges(S, su, health, now) {
   const cfg = S.cfg || {}, t = cfg.targets || {}, k = now.day, m = now.min, on = Object.assign({}, S.notify || {});
   const allowed = id => on[id] !== false;
@@ -191,6 +276,7 @@ async function runRules(env, force) {
   await env.PUSH.put('lastRun', new Date().toISOString());
   const [S, su, hl] = await Promise.all([gh('baseline.json', env.GH_TOKEN), gh('showup.json', env.GH_TOKEN), gh('health.json', env.GH_TOKEN)]);
   if (!S) return { error: 'Could not read baseline.json. Check the GH_TOKEN secret.' };
+  const tp = await gh('taps.json', env.GH_TOKEN); ((tp && tp.taps) || []).forEach(t => applyTap(S, t)); // NFC taps not yet picked up by Baseline
   const due = dueNudges(S, su, hl, now), sent = [];
   for (const n of due) {
     const key = `sent:${now.day}:${n.id}`;

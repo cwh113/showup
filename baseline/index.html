@@ -313,7 +313,7 @@ const ls = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(
 /* ─────────── state ─────────── */
 // cfg + seed come from the private repo (read-only here). logs/errands/labs/reviews are written here.
 // body = daily Apple Health readings, accumulated so history outlives the Shortcut's 60-day window.
-const blank = () => ({ hk: {}, cfg: null, seed: null, logs: {}, errands: {}, labs: {}, reviews: {}, body: {}, routine: null, rdays: {}, notify: null, healthUpdated: null, savedAt: 0 });
+const blank = () => ({ hk: {}, cfg: null, seed: null, logs: {}, errands: {}, labs: {}, reviews: {}, body: {}, routine: null, rdays: {}, tapSeen: {}, notify: null, healthUpdated: null, savedAt: 0 });
 let S = Object.assign(blank(), ls.get(K.state, {}));
 delete S.oura;
 const cfg = () => S.cfg || DEFAULT_CFG;
@@ -374,6 +374,7 @@ function mergeRemote(R) {
   if (R.routine && (!S.routine || (R.routine.t || 0) > (S.routine.t || 0))) S.routine = R.routine;
   S.body = Object.assign({}, R.body || {}, S.body);
   S.hk = Object.assign({}, R.hk || {}, S.hk || {});
+  S.tapSeen = Object.assign({}, R.tapSeen || {}, S.tapSeen || {});
 }
 async function pushState() {
   if (!ready || !ghToken() || busy) return;
@@ -396,14 +397,15 @@ async function pullAll(announce) {
   if (!ghToken()) return;
   setSync({ pulling: true });
   try {
-    const [st, hl, su] = await Promise.all([ghGet('baseline.json'), ghGet('health.json'), ghGet('showup.json')]);
+    const [st, hl, su, tp] = await Promise.all([ghGet('baseline.json'), ghGet('health.json'), ghGet('showup.json'), ghGet('taps.json').catch(() => null)]);
     const R = st ? JSON.parse(st.text) : null, localNewer = !R || (S.savedAt || 0) > (R.savedAt || 0);
     if (R) { mergeRemote(R); setSync({ sha: st.sha }); }
     let healthNew = false;
     if (hl) { const H = JSON.parse(hl.text); healthNew = !!H.updated && H.updated !== (R && R.healthUpdated); ingestHealth(H); }
     if (su) { const d = JSON.parse(su.text); ls.set(K.showC, { history: d.history || {}, weights: d.weights || {}, settings: { travel: (d.settings || {}).travel || [] }, fetchedAt: Date.now() }); }
+    const tapsNew = tp ? ingestTaps(JSON.parse(tp.text)) : 0;
     ready = true; setSync({ ok: true, msg: '', pulledAt: Date.now(), pulling: false });
-    save(localNewer || healthNew); // back up only when this phone has something the repo doesn't
+    save(localNewer || healthNew || tapsNew > 0); // back up only when this phone has something the repo doesn't
     if (announce) toast('Synced');
   } catch (e) {
     setSync({ ok: false, pulling: false, msg: e instanceof TypeError ? 'Couldn\'t reach GitHub (offline?).' : e.message });
@@ -411,6 +413,35 @@ async function pullAll(announce) {
   }
   render();
 }
+
+/* ─────────── NFC tags (taps.json, written by the relay's /tap) ───────────
+   A Shortcuts NFC automation calls the relay; it picks the habit or item with that tag and records
+   { id, tag, at, day, habit, item }. Each tap is applied here once (S.tapSeen), so unticking it later sticks. */
+let lastTaps = [];
+function ingestTaps(T) {
+  const taps = (T && T.taps) || [], cutoff = addDays(today(), -14); lastTaps = taps.slice(-8).reverse();
+  let n = 0; const got = [];
+  taps.forEach(t => {
+    if (!t || !t.id || S.tapSeen[t.id] || t.day < cutoff) return;
+    S.tapSeen[t.id] = t.day;
+    const x = rHabits().find(h => h.id === t.habit); if (!x) return;
+    const it = t.item ? (x.items || []).find(i => i.id === t.item) : null; if (t.item && !it) return;
+    let changed = false;
+    editRDay(t.day, d => {
+      const on = Object.assign({}, d[x.id + '__items'] || {});
+      if (it ? (on[it.id] && on[it.id] !== 'skipped') || (d[x.id] === true && !Object.keys(on).length) : d[x.id] === true) return;
+      changed = true;
+      if (d[x.id] === 'skipped') { delete d[x.id]; delete d[x.id + '__reason']; }
+      if (it) { on[it.id] = t.at; d[x.id + '__items'] = on; if (x.items.every(i => (on[i.id] && on[i.id] !== 'skipped') || itemAuto(i, t.day)) && d[x.id] !== true) { d[x.id] = true; d[x.id + '__ts'] = t.at; } }
+      else { d[x.id] = true; d[x.id + '__ts'] = t.at; if (x.items && x.items.length) { x.items.forEach(i => { if (!on[i.id]) on[i.id] = t.at; }); d[x.id + '__items'] = on; } }
+    });
+    if (changed) { n++; got.push(t.label || (it ? it.name : x.title)); }
+  });
+  for (const id in S.tapSeen) if (S.tapSeen[id] < cutoff) delete S.tapSeen[id];
+  if (got.length) setTimeout(() => toast('Tag: ' + got.slice(0, 3).join(', ') + ' ✓'), 300);
+  return n;
+}
+const allTags = () => { const m = {}; rHabits().forEach(h => { if (h.tag) (m[h.tag] = m[h.tag] || []).push(h.title); (h.items || []).forEach(i => { if (i.tag) (m[i.tag] = m[i.tag] || []).push(i.name + ' (' + h.title + ')'); }); }); return m; };
 
 /* ─────────── Apple Health (health.json from the Shortcut) ─────────── */
 // Each field is "ISO-date=value;ISO-date=value;…" (built by the Shortcut's Repeat loop).
@@ -1219,7 +1250,7 @@ function routineEdit() {
     h += `<div class="rsec"><b style="color:${col}">${name}</b><span>${time}</span><button class="mini" style="margin-left:auto" onclick="openHabit(null,'${sec}')">+ Add</button></div><div class="rcard" data-sec="${sec}">`;
     rFor(sec).forEach(x => {
       h += `<div class="er" data-id="${x.id}"><div class="hd"><svg viewBox="0 0 16 16"><path d="M3 5h10M3 8h10M3 11h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
-        <div class="eb" onclick="openHabit('${x.id}')"><div>${esc(x.title)}${x.items && x.items.length ? ` <span class="tiny dim">· ${x.items.length} items</span>` : ''}</div><div>${x.link || x.auto ? `<span style="color:var(--train)">${x.auto ? 'Auto · ' : 'On Today · '}</span>` : ''}${esc(x.sub || '')}</div></div>
+        <div class="eb" onclick="openHabit('${x.id}')"><div>${esc(x.title)}${x.items && x.items.length ? ` <span class="tiny dim">· ${x.items.length} items</span>` : ''}${x.tag || (x.items || []).some(i => i.tag) ? ` <span class="tiny" style="color:var(--water)">· tag</span>` : ''}</div><div>${x.link || x.auto ? `<span style="color:var(--train)">${x.auto ? 'Auto · ' : 'On Today · '}</span>` : ''}${esc(x.sub || '')}</div></div>
         <div class="ea"><button class="mini" onclick="openHabit('${x.id}')">Edit</button><button class="mini del" onclick="delHabit('${x.id}')">Delete</button></div></div>`;
     });
     h += `</div>`;
@@ -1244,15 +1275,17 @@ function openHabit(id, sec) {
     <label class="chk"><input type="checkbox" id="hhealth" ${x.health ? 'checked' : ''}>Show a "Log in Health" button</label>
     <label class="f" for="hht">Auto-complete when this Apple Health type is logged (optional)</label><input type="text" id="hht" value="${esc(x.auto === 'health' ? x.healthType || '' : '')}" placeholder="e.g. Biotin, or Magnesium 240 to match one dose" autocapitalize="words" ${x.auto && x.auto !== 'health' ? 'disabled' : ''}>
     <div class="tiny dim" style="margin-top:6px">${x.auto && x.auto !== 'health' ? 'This habit already completes from ' + (AUTO_TAG[x.auto] || 'another app') + '.' : 'Add a number to match one dose only ("Magnesium 240"), so the same nutrient from your multivitamin doesn\'t count. The type also needs a Find Health Samples + Add to Variable pair in Baseline Sync.'}</div>
+    <label class="f" for="htag">NFC tag (optional)</label><input type="text" id="htag" value="${esc(x.tag || '')}" placeholder="e.g. teeth" autocapitalize="off" autocorrect="off">
+    <div class="tiny dim" style="margin-top:6px">Tapping a tag with this name checks the habit off. Use the same name on habits in different sections (teeth) and the tap goes to the one whose part of the day it is. Items can have their own tag. Setup: Settings → NFC tags.</div>
     <div class="sb"><button class="sbtn ghost" onclick="closeSheet()">Cancel</button><button class="sbtn solid" onclick="saveHabit()">Save</button></div>`);
   if (!id) setTimeout(() => $('#hn') && $('#hn').focus(), 300);
 }
-const itemRow = it => `<div class="irow" data-iid="${esc(it.id || '')}"><input type="text" class="nm" value="${esc(it.name || '')}" placeholder="Name"><input type="text" class="ds" value="${esc(it.dose || '')}" placeholder="Dose"><button class="mini" onclick="const r=this.parentNode;if(r.previousElementSibling)r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="mini del" onclick="this.parentNode.remove()">✕</button><input type="text" class="hr" value="${esc(it.healthType || '')}" placeholder="Auto from Health (optional), e.g. Vitamin D 125" style="flex-basis:100%;font-size:13px;padding:7px 10px"></div>`;
+const itemRow = it => `<div class="irow" data-iid="${esc(it.id || '')}"><input type="text" class="nm" value="${esc(it.name || '')}" placeholder="Name"><input type="text" class="ds" value="${esc(it.dose || '')}" placeholder="Dose"><button class="mini" onclick="const r=this.parentNode;if(r.previousElementSibling)r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="mini del" onclick="this.parentNode.remove()">✕</button><input type="text" class="hr" value="${esc(it.healthType || '')}" placeholder="Auto from Health (optional), e.g. Vitamin D 125" style="flex-basis:100%;font-size:13px;padding:7px 10px"><input type="text" class="tg" value="${esc(it.tag || '')}" placeholder="NFC tag (optional), e.g. creatine" autocapitalize="off" autocorrect="off" style="flex-basis:100%;font-size:13px;padding:7px 10px"></div>`;
 function saveHabit() {
   const title = $('#hn').value.trim(); if (!title) return $('#hn').focus();
-  const items = [...document.querySelectorAll('#hitems .irow')].map((r, i) => ({ id: r.dataset.iid || 'i' + Date.now().toString(36) + i, name: r.querySelector('.nm').value.trim(), dose: r.querySelector('.ds').value.trim(), healthType: r.querySelector('.hr').value.trim() || undefined })).filter(i => i.name);
+  const items = [...document.querySelectorAll('#hitems .irow')].map((r, i) => ({ id: r.dataset.iid || 'i' + Date.now().toString(36) + i, name: r.querySelector('.nm').value.trim(), dose: r.querySelector('.ds').value.trim(), healthType: r.querySelector('.hr').value.trim() || undefined, tag: r.querySelector('.tg').value.trim().toLowerCase() || undefined })).filter(i => i.name);
   const ht = $('#hht') && !$('#hht').disabled ? $('#hht').value.trim() : null;
-  const v = { title, sub: $('#hs').value.trim(), note: $('#hno').value.trim(), section: $('#hsec').value, items: items.length ? items : undefined, health: $('#hhealth').checked || undefined }, list = rHabits().map(h => Object.assign({}, h));
+  const v = { title, sub: $('#hs').value.trim(), note: $('#hno').value.trim(), section: $('#hsec').value, items: items.length ? items : undefined, health: $('#hhealth').checked || undefined, tag: $('#htag').value.trim().toLowerCase() || undefined }, list = rHabits().map(h => Object.assign({}, h));
   if (ht !== null) { v.auto = ht ? 'health' : undefined; v.healthType = ht || undefined; }
   if (sheetId) { const i = list.findIndex(h => h.id === sheetId); if (i > -1) list[i] = Object.assign(list[i], v); }
   else list.push(Object.assign({ id: 'h_' + Date.now() }, v));
@@ -1418,6 +1451,7 @@ function renderSettings() {
       <li>Add a second automation: <b>Time of Day</b> → 7:30 PM, Daily → Run Immediately → ${SHORTCUT_NAME}. Health data is only readable while the phone is unlocked, so the app trigger does most of the work.</li>
     </ol></details></div>`;
 
+  h += tagsCard();
   h += notifyCard();
   h += `<div class="card"><h2>About</h2><div class="small muted" style="margin-top:6px">Baseline fills the gaps between Oura, Show Up and Apple Health, and now holds your daily routine. Oura and Show Up stay the places to check your ring and do workouts. Last saved ${ago(S.savedAt)}${ss.pushedAt ? ', backed up ' + ago(ss.pushedAt) : ''}.</div>
     <div class="btns" style="margin-top:12px"><a class="sbtn ghost" style="text-decoration:none" href="../">Open Show Up</a><button class="sbtn ghost" onclick="if(confirm('Clear this phone\\'s copy? Your repo backup stays.')){localStorage.removeItem('${K.state}');location.reload()}">Clear local copy</button></div></div>`;
@@ -1474,6 +1508,24 @@ function notifyCard() {
       <li>Open Baseline <b>from the Home Screen icon</b>, tap <b>Turn on</b> above, and allow notifications. A test notification should arrive.</li>
     </ol></details></div>`;
 }
+function tagsCard() {
+  const tags = allTags(), names = Object.keys(tags), base = relay() || 'https://showup-oura.….workers.dev';
+  return `<div class="card"><h2>NFC tags</h2><div class="small muted" style="margin-top:4px">Tap your iPhone on a tag to check off a habit. The tap is logged at that moment and shows up here the next time Baseline opens.</div>
+    ${names.length ? names.map(n => `<div class="src"><span class="st" style="background:var(--water)"></span><div style="flex:1"><code>${esc(n)}</code><div class="tiny dim">${esc(tags[n].join(' · '))}</div></div></div>`).join('') : '<div class="tiny dim" style="margin-top:8px">No tags yet. Add one to a habit or item in Routine → Edit.</div>'}
+    ${lastTaps.length ? `<div class="eyebrow" style="margin:12px 0 4px">Recent taps</div>${lastTaps.slice(0, 5).map(t => `<div class="tiny dim">${esc(friendly(t.day).split(' · ')[0])} ${fmtTs(t.at)} · ${esc(t.label || t.tag)}</div>`).join('')}` : ''}
+    <details><summary>Set up the shortcut (once)</summary><ol class="steps">
+      <li>Copy the new relay code (Settings → Notifications → <b>Copy relay code</b>) and paste and <b>Deploy</b> it in Cloudflare. That adds the <code>/tap</code> address.</li>
+      <li>In Shortcuts, tap <b>+</b> and name it <b>Baseline Tap</b>.</li>
+      <li>Add <b>Get Contents of URL</b>: <code>${esc(base)}/tap?tag=</code> then insert <b>Shortcut Input</b> at the end. Method <b>GET</b>. Header <code>Authorization</code> = <code>Bearer YOUR_TOKEN</code> (same token as Baseline Sync).</li>
+      <li>Add <b>Get Dictionary Value</b>: key <code>msg</code>. Then <b>Show Notification</b> with the Dictionary Value.</li>
+    </ol></details>
+    <details><summary>Add a tag</summary><ol class="steps">
+      <li>Shortcuts → <b>Automation</b> → <b>+</b> → <b>NFC</b> → <b>Scan</b>, hold the phone on the tag, name it (e.g. Creatine).</li>
+      <li>Pick <b>Run Immediately</b> and turn off Notify When Run. Then <b>Create New Shortcut</b>.</li>
+      <li>Add <b>Text</b>: the tag name, e.g. <code>creatine</code>. Add <b>Run Shortcut</b> → <b>Baseline Tap</b>, input = Text.</li>
+      <li>Tap it. You should get “✓ Creatine · 8:14 am”.</li>
+    </ol></details></div>`;
+}
 function setToken(v) { localStorage.setItem(K.gh, v.trim()); ls.del(K.sync); ready = false; refreshAll(true); }
 
 /* ─────────── shell ─────────── */
@@ -1502,7 +1554,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796910049';
+const APP_VERSION = '1796951779';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
