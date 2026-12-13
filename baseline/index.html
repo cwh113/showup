@@ -236,6 +236,8 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--ca
 .er{display:flex;align-items:center;border-top:1px solid var(--line);background:var(--card);touch-action:pan-y}
 .er:first-child{border-top:0}
 .er.over{box-shadow:0 -2px 0 var(--t1) inset}
+.er.paused .eb,.er.paused .hd{opacity:.45}
+.irow.paused .nm,.irow.paused .ds{opacity:.45;text-decoration:line-through}
 .er .hd{padding:14px 8px 14px 14px;color:var(--t3);touch-action:none;cursor:grab}
 .er .hd svg{width:16px;height:16px;display:block}
 .er .eb{flex:1;min-width:0;padding:11px 6px}
@@ -1039,7 +1041,9 @@ function saveReview(id, v) { S.reviews[id] = { note: v, t: Date.now() }; save();
    Daily Routine used, so its JSON exports import as-is.
    link = a Today-card habit this one feeds (e.g. 'stack'); auto = filled in from Show Up / Wyze. */
 const SECTIONS = [['morning', 'Morning', '5:00 – 8:00 am', 'var(--fuel)'], ['midday', 'Midday', '11:30 am', 'var(--train)'], ['evening', 'Evening', '7:00 – 9:00 pm', 'var(--rhythm)']];
-const rHabits = () => (S.routine && S.routine.habits) || cfg().routineDefaults || [];
+const allHabits = () => (S.routine && S.routine.habits) || cfg().routineDefaults || [];
+// Paused habits (and paused items inside a habit) are left out of every daily view, count, score, catch-up and nudge.
+const rHabits = () => allHabits().filter(h => !h.paused).map(h => h.items && h.items.some(i => i.paused) ? Object.assign({}, h, { items: h.items.filter(i => !i.paused) }) : h);
 const rFor = sec => rHabits().filter(h => h.section === sec);
 function setHabits(list) { S.routine = { habits: list, t: Date.now() }; save(); }
 const rDay = k => S.rdays[k] || {};
@@ -1248,10 +1252,12 @@ function routineEdit() {
   let h = '';
   SECTIONS.forEach(([sec, name, time, col]) => {
     h += `<div class="rsec"><b style="color:${col}">${name}</b><span>${time}</span><button class="mini" style="margin-left:auto" onclick="openHabit(null,'${sec}')">+ Add</button></div><div class="rcard" data-sec="${sec}">`;
-    rFor(sec).forEach(x => {
-      h += `<div class="er" data-id="${x.id}"><div class="hd"><svg viewBox="0 0 16 16"><path d="M3 5h10M3 8h10M3 11h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+    allHabits().filter(x => x.section === sec).forEach(x => {
+      const pi = (x.items || []).filter(i => i.paused).length;
+      h += `<div class="er ${x.paused ? 'paused' : ''}" data-id="${x.id}"><div class="hd"><svg viewBox="0 0 16 16"><path d="M3 5h10M3 8h10M3 11h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
         <div class="eb" onclick="openHabit('${x.id}')"><div>${esc(x.title)}${x.items && x.items.length ? ` <span class="tiny dim">· ${x.items.length} items</span>` : ''}${x.tag || (x.items || []).some(i => i.tag) ? ` <span class="tiny" style="color:var(--water)">· tag</span>` : ''}</div><div>${x.link || x.auto ? `<span style="color:var(--train)">${x.auto ? 'Auto · ' : 'On Today · '}</span>` : ''}${esc(x.sub || '')}</div></div>
-        <div class="ea"><button class="mini" onclick="openHabit('${x.id}')">Edit</button><button class="mini del" onclick="delHabit('${x.id}')">Delete</button></div></div>`;
+        ${x.paused ? '<div class="tiny" style="color:var(--fuel);padding:0 4px 0 0">Paused</div>' : pi ? `<div class="tiny" style="color:var(--fuel);padding:0 4px 0 0">${pi} paused</div>` : ''}
+        <div class="ea"><button class="mini" onclick="togglePause('${x.id}')">${x.paused ? 'Resume' : 'Pause'}</button><button class="mini" onclick="openHabit('${x.id}')">Edit</button><button class="mini del" onclick="delHabit('${x.id}')">Delete</button></div></div>`;
     });
     h += `</div>`;
   });
@@ -1263,7 +1269,7 @@ function routineEdit() {
   return h;
 }
 function openHabit(id, sec) {
-  const x = id ? rHabits().find(h => h.id === id) : { section: sec || 'morning' }; sheetId = id;
+  const x = id ? allHabits().find(h => h.id === id) : { section: sec || 'morning' }; sheetId = id;
   sheet(`<h3>${id ? 'Edit habit' : 'Add habit'}</h3>
     <label class="f" for="hn">Title</label><input type="text" id="hn" value="${esc(x.title || '')}" placeholder="Habit name">
     <label class="f" for="hs">Details (optional)</label><input type="text" id="hs" value="${esc(x.sub || '')}" placeholder="Brands, dose, duration">
@@ -1277,22 +1283,29 @@ function openHabit(id, sec) {
     <div class="tiny dim" style="margin-top:6px">${x.auto && x.auto !== 'health' ? 'This habit already completes from ' + (AUTO_TAG[x.auto] || 'another app') + '.' : 'Add a number to match one dose only ("Magnesium 240"), so the same nutrient from your multivitamin doesn\'t count. The type also needs a Find Health Samples + Add to Variable pair in Baseline Sync.'}</div>
     <label class="f" for="htag">NFC tag (optional)</label><input type="text" id="htag" value="${esc(x.tag || '')}" placeholder="e.g. teeth" autocapitalize="off" autocorrect="off">
     <div class="tiny dim" style="margin-top:6px">Tapping a tag with this name checks the habit off. Use the same name on habits in different sections (teeth) and the tap goes to the one whose part of the day it is. Items can have their own tag. Setup: Settings → NFC tags.</div>
+    <div class="tiny dim" style="margin-top:12px">❚❚ pauses an item (e.g. cetirizine outside allergy season): it stops showing until you resume it. Pause a whole habit from the Edit list.</div>
     <div class="sb"><button class="sbtn ghost" onclick="closeSheet()">Cancel</button><button class="sbtn solid" onclick="saveHabit()">Save</button></div>`);
   if (!id) setTimeout(() => $('#hn') && $('#hn').focus(), 300);
 }
-const itemRow = it => `<div class="irow" data-iid="${esc(it.id || '')}"><input type="text" class="nm" value="${esc(it.name || '')}" placeholder="Name"><input type="text" class="ds" value="${esc(it.dose || '')}" placeholder="Dose"><button class="mini" onclick="const r=this.parentNode;if(r.previousElementSibling)r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="mini del" onclick="this.parentNode.remove()">✕</button><input type="text" class="hr" value="${esc(it.healthType || '')}" placeholder="Auto from Health (optional), e.g. Vitamin D 125" style="flex-basis:100%;font-size:13px;padding:7px 10px"><input type="text" class="tg" value="${esc(it.tag || '')}" placeholder="NFC tag (optional), e.g. creatine" autocapitalize="off" autocorrect="off" style="flex-basis:100%;font-size:13px;padding:7px 10px"></div>`;
+const itemRow = it => `<div class="irow ${it.paused ? 'paused' : ''}" data-iid="${esc(it.id || '')}" data-paused="${it.paused ? 1 : ''}"><input type="text" class="nm" value="${esc(it.name || '')}" placeholder="Name"><input type="text" class="ds" value="${esc(it.dose || '')}" placeholder="Dose"><button class="mini" onclick="const r=this.parentNode;if(r.previousElementSibling)r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="mini" title="Pause" onclick="const r=this.parentNode,p=!r.dataset.paused;r.dataset.paused=p?1:'';r.classList.toggle('paused',p);this.textContent=p?'▶':'❚❚'">${it.paused ? '▶' : '❚❚'}</button><button class="mini del" onclick="this.parentNode.remove()">✕</button><input type="text" class="hr" value="${esc(it.healthType || '')}" placeholder="Auto from Health (optional), e.g. Vitamin D 125" style="flex-basis:100%;font-size:13px;padding:7px 10px"><input type="text" class="tg" value="${esc(it.tag || '')}" placeholder="NFC tag (optional), e.g. creatine" autocapitalize="off" autocorrect="off" style="flex-basis:100%;font-size:13px;padding:7px 10px"></div>`;
 function saveHabit() {
   const title = $('#hn').value.trim(); if (!title) return $('#hn').focus();
-  const prevItems = ((sheetId && rHabits().find(h => h.id === sheetId)) || {}).items || [];
-  const items = [...document.querySelectorAll('#hitems .irow')].map((r, i) => Object.assign({}, prevItems.find(p => p.id && p.id === r.dataset.iid) || {}, { id: r.dataset.iid || 'i' + Date.now().toString(36) + i, name: r.querySelector('.nm').value.trim(), dose: r.querySelector('.ds').value.trim(), healthType: r.querySelector('.hr').value.trim() || undefined, tag: r.querySelector('.tg').value.trim().toLowerCase() || undefined })).filter(i => i.name);
+  const prevItems = ((sheetId && allHabits().find(h => h.id === sheetId)) || {}).items || [];
+  const items = [...document.querySelectorAll('#hitems .irow')].map((r, i) => Object.assign({}, prevItems.find(p => p.id && p.id === r.dataset.iid) || {}, { id: r.dataset.iid || 'i' + Date.now().toString(36) + i, name: r.querySelector('.nm').value.trim(), dose: r.querySelector('.ds').value.trim(), healthType: r.querySelector('.hr').value.trim() || undefined, tag: r.querySelector('.tg').value.trim().toLowerCase() || undefined, paused: r.dataset.paused ? true : undefined })).filter(i => i.name);
   const ht = $('#hht') && !$('#hht').disabled ? $('#hht').value.trim() : null;
-  const v = { title, sub: $('#hs').value.trim(), note: $('#hno').value.trim(), section: $('#hsec').value, items: items.length ? items : undefined, health: $('#hhealth').checked || undefined, tag: $('#htag').value.trim().toLowerCase() || undefined }, list = rHabits().map(h => Object.assign({}, h));
+  const v = { title, sub: $('#hs').value.trim(), note: $('#hno').value.trim(), section: $('#hsec').value, items: items.length ? items : undefined, health: $('#hhealth').checked || undefined, tag: $('#htag').value.trim().toLowerCase() || undefined }, list = allHabits().map(h => Object.assign({}, h));
   if (ht !== null) { v.auto = ht ? 'health' : undefined; v.healthType = ht || undefined; }
   if (sheetId) { const i = list.findIndex(h => h.id === sheetId); if (i > -1) list[i] = Object.assign(list[i], v); }
   else list.push(Object.assign({ id: 'h_' + Date.now() }, v));
   setHabits(list); closeSheet(); render();
 }
-function delHabit(id) { if (!confirm('Remove this habit? Its history is kept but won\'t show.')) return; setHabits(rHabits().filter(h => h.id !== id)); render(); }
+function togglePause(id, iid) {
+  const list = allHabits().map(h => Object.assign({}, h)), x = list.find(h => h.id === id); if (!x) return;
+  if (iid) { x.items = (x.items || []).map(i => i.id === iid ? Object.assign({}, i, { paused: !i.paused || undefined }) : i); }
+  else x.paused = !x.paused || undefined;
+  setHabits(list); toast(iid ? 'Item updated' : x.paused ? 'Paused. It won\'t show on your daily list.' : 'Resumed'); render();
+}
+function delHabit(id) { if (!confirm('Remove this habit? Its history is kept but won\'t show.')) return; setHabits(allHabits().filter(h => h.id !== id)); render(); }
 
 // Touch drag to reorder, from the ≡ handle (same behavior as Daily Routine). Dropping on a row in another section moves it there.
 function attachDrag() {
@@ -1319,7 +1332,7 @@ function endDrag(e) {
   if (!drag) return;
   const o = overRow(e.changedTouches[0]);
   if (o && o !== drag.row && o.dataset.id) {
-    const list = rHabits().map(h => Object.assign({}, h)), from = list.findIndex(h => h.id === drag.id);
+    const list = allHabits().map(h => Object.assign({}, h)), from = list.findIndex(h => h.id === drag.id);
     const [m] = list.splice(from, 1), to = list.findIndex(h => h.id === o.dataset.id);
     m.section = list[to].section; list.splice(to, 0, m); setHabits(list);
   }
@@ -1381,7 +1394,7 @@ function timeChart(id, dates) {
 /* backup / import (Daily Routine v2 format: {version, habits, days}) */
 function rExport() {
   const days = {}; for (const k in S.rdays) { const d = Object.assign({}, S.rdays[k]); delete d.t; if (Object.keys(d).length) days[k] = d; }
-  const blob = new Blob([JSON.stringify({ version: 2, exported: new Date().toISOString(), habits: rHabits(), days }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ version: 2, exported: new Date().toISOString(), habits: allHabits(), days }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `routine-backup-${today().replace(/-/g, '')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   toast(`Exported ${Object.keys(days).length} days`);
 }
@@ -1555,7 +1568,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1796953516';
+const APP_VERSION = '1797174162';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;

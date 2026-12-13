@@ -89,6 +89,12 @@ export default {
   },
 };
 
+// Paused habits, and paused items inside a habit, are ignored by taps and nudges.
+function activeHabits(S) {
+  const all = (S.routine && S.routine.habits) || (S.cfg && S.cfg.routineDefaults) || [];
+  return all.filter(h => !h.paused).map(h => h.items && h.items.some(i => i.paused) ? Object.assign({}, h, { items: h.items.filter(i => !i.paused) }) : h);
+}
+
 /* ═════════════ rules: what to nudge about, and when ═════════════ */
 const pad = n => String(n).padStart(2, '0');
 const hm = s => { const [h, m] = String(s).split(':').map(Number); return h * 60 + (m || 0); };
@@ -119,7 +125,7 @@ async function isOwner(auth) {
 const TAP_WIN = { morning: [240, 690], midday: [630, 1020], evening: [990, 1680] }; // minutes; evening runs to 4 am
 const normTag = s => String(s || '').trim().toLowerCase();
 function tapTargets(S, tag) {
-  const habits = (S.routine && S.routine.habits) || (S.cfg && S.cfg.routineDefaults) || [], out = [];
+  const habits = activeHabits(S), out = [];
   habits.forEach(h => { if (normTag(h.tag) === tag) out.push({ h }); (h.items || []).forEach(i => { if (normTag(i.tag) === tag) out.push({ h, i }); }); });
   return out;
 }
@@ -199,7 +205,7 @@ function dueNudges(S, su, health, now) {
   const allowed = id => on[id] !== false;
   const log = (S.logs || {})[k] || { water: 0, checks: {} };
   const rday = (S.rdays || {})[k] || {};
-  const habits = (S.routine && S.routine.habits) || cfg.routineDefaults || [];
+  const habits = activeHabits(S);
   const hist = (su && su.history) || {}, sessionOn = d => !!(hist[d] && hist[d].done);
   const body = Object.assign({}, S.body || {});
   // weigh-ins straight from health.json too, so a new reading counts before Baseline is opened
