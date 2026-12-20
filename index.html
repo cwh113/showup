@@ -905,7 +905,8 @@ function renderToday() {
     let cls = '', icon = '';
     if (hh && hh.done) { cls = 'done'; icon = '🔥'; }
     if (d === t) cls += ' today';
-    html += `<div><div class="d">${DOW_LETTER[i]}</div><div class="dot ${cls}">${icon}</div><div class="lbl">${DAYS[i].short}</div></div>`;
+    const di = dayFor(d), moved = di !== dowOf(d);
+    html += `<div><div class="d">${DOW_LETTER[i]}</div><div class="dot ${cls}">${icon}</div><div class="lbl" style="${moved ? 'color:var(--flame);font-weight:700' : ''}">${DAYS[di].short}${moved ? '⇄' : ''}</div></div>`;
   }
   html += `</div><div class="small muted" style="margin-top:10px;text-align:center">${target} workouts a week keeps the streak. Any days you like.</div></div>`;
 
@@ -916,7 +917,8 @@ function setWhere(w, quiet) { todayWhere = w; S.whereOverride = { [today()]: w }
 function pickWorkout() {
   const t = today(), si = stageInfo(t), where = todayWhere || defaultWhere(t);
   const row = i => { const w = buildWorkout(t, si.stage, 'planned', i, where);
-    return `<button class="checkbig" style="margin:8px 0 0" onclick="chooseDay(${i})"><div class="box">${i === dayFor(t) ? '✓' : ''}</div><div><b>${esc(DAYS[i].title)}</b>${DAYS[i].extra && where === 'home' && DAYS[i].gymOnly ? ' <span class="small muted">(bodyweight at home)</span>' : ''}<br><span class="small muted">${w.minutes} min · ${DAYS[i].short === 'Back' ? 'core, pulls, carries' : esc(w.steps.filter(x => x.type === 'sets').slice(0, 3).map(x => EX[x.ex].name).join(', ') || w.steps[w.steps.length - 1].title)}</span></div></button>`; };
+    const on = laterDayWith(i);
+    return `<button class="checkbig" style="margin:8px 0 0" onclick="chooseDay(${i})"><div class="box">${i === dayFor(t) ? '✓' : ''}</div><div><b>${esc(DAYS[i].title)}</b>${on ? ` <span class="small muted">· ${WEEKDAY[dowOf(on)]}</span>` : ''}${DAYS[i].extra && where === 'home' && DAYS[i].gymOnly ? ' <span class="small muted">(bodyweight at home)</span>' : ''}<br><span class="small muted">${w.minutes} min · ${DAYS[i].short === 'Back' ? 'core, pulls, carries' : esc(w.steps.filter(x => x.type === 'sets').slice(0, 3).map(x => EX[x.ex].name).join(', ') || w.steps[w.steps.length - 1].title)}</span></div></button>`; };
   let hint = '';
   try {
     const nm = neglectedMuscles(muscleLoad(S.history, 7, t), 3);
@@ -926,12 +928,43 @@ function pickWorkout() {
     ${[1, 3, 2, 5, 0, 4, 6].map(row).join('')}
     <div class="eyebrow" style="margin:16px 0 0">More options</div>
     ${EXTRA_DAYS.map(row).join('')}
+    ${swapsThisWeek().length ? `<button class="btn ghost" style="margin-top:12px" onclick="undoSwaps()">Undo swaps this week</button>` : ''}
     <button class="btn ghost" style="margin-top:12px" onclick="closeSheet()">Cancel</button>`);
 }
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/* The next day this week (after today, through Saturday) that has workout i and isn't done yet. */
+function laterDayWith(i) {
+  const t = today(), ws = weekStart(t);
+  if (DAYS[i].extra) return null;
+  for (let n = 1; n < 7; n++) { const d = addDays(ws, n); if (d > t && dayFor(d) === i && !(S.history[d] && S.history[d].done)) return d; }
+  return null;
+}
+function swapsThisWeek() { const t = today(); return Object.keys(S.dayOverride || {}).filter(d => d >= t && +S.dayOverride[d] !== dowOf(d)); }
 function chooseDay(i) {
-  const t = today();
-  S.dayOverride = { [t]: i }; todayMode = 'planned'; S.modeOverride = { [t]: todayMode }; save(); closeSheet();
+  const t = today(), cur = dayFor(t);
+  if (i === cur) { closeSheet(); return; }
+  const d = laterDayWith(i);
+  if (!d) { applyChoice(i, null); return; }
+  const wd = WEEKDAY[dowOf(d)];
+  sheet(`<h3>Trade days?</h3>
+    <div class="small muted" style="margin:6px 0 14px">${esc(DAYS[i].title)} is on ${wd}. Trade so today is <b>${esc(DAYS[i].title)}</b> and ${wd} becomes <b>${esc(DAYS[cur].title)}</b>?</div>
+    <button class="btn primary" onclick="applyChoice(${i}, '${d}')">Trade with ${wd}</button>
+    <button class="btn ghost" style="margin-top:10px" onclick="applyChoice(${i}, null)">Just today</button>
+    <div class="small muted" style="margin:6px 0 0;text-align:center">${wd} stays ${esc(DAYS[i].title)}.</div>
+    <button class="btn ghost" style="margin-top:12px" onclick="pickWorkout()">Back</button>`);
+}
+function applyChoice(i, other) {
+  const t = today(), cur = dayFor(t);
+  S.dayOverride = S.dayOverride || {};
+  S.dayOverride[t] = i;
+  if (other) S.dayOverride[other] = cur;
+  todayMode = 'planned'; S.modeOverride = { [t]: todayMode }; save(); closeSheet();
+  if (other) toast(`Traded: ${WEEKDAY[dowOf(other)]} is now ${DAYS[cur].title}`);
   if (S.history[t] && S.history[t].done) startWorkout(); else renderToday();
+}
+function undoSwaps() {
+  const t = today(); swapsThisWeek().forEach(d => delete S.dayOverride[d]);
+  todayMode = 'planned'; save(); closeSheet(); renderToday(); toast('Back to the plan');
 }
 
 /* ═══════════════════════ PROGRESS VIEW ═══════════════════════ */
@@ -1688,7 +1721,7 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
 if (syncOn()) pullSync(false);
 if (S.modeOverride && !S.modeOverride[today()]) { S.modeOverride = {}; save(); }
 if (S.whereOverride && !S.whereOverride[today()]) { S.whereOverride = {}; save(); }
-if (S.dayOverride && Object.keys(S.dayOverride).length && S.dayOverride[today()] == null) { S.dayOverride = {}; save(); }
+if (S.dayOverride && Object.keys(S.dayOverride).some(d => d < today())) { Object.keys(S.dayOverride).forEach(d => { if (d < today()) delete S.dayOverride[d]; }); save(); }
 render();
 if (!S.startDate) onboard();
 else if (!resumeWorkout() && !S.seenV2) setTimeout(whatsNew, 400);
