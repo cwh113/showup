@@ -502,6 +502,11 @@ const HOME = {
   5: { order: ['chairdip', 'situp', 'diamond', 'calfbw', 'neck'], counts: [2, 4, 5, 5] }
 };
 const HOME_OK = new Set([].concat(...Object.values(HOME).map(h => h.order), ['bridge', 'plank', 'pushup', 'revlunge']));
+/* Morning wake-up routine (from the "Chinese grandpa" reel), back-safe: standing swings instead of the forward fold. */
+const WAKEUP = { type: 'flow', title: 'Warm-up: morning wake-up', warmup: true,
+  moves: ['Easy hops: small bounces, soft knees', 'Deep squat + twist: sit low, rotate side to side', 'Knee raises + thigh taps: 30 reps', 'Standing arm swings + torso twists'],
+  secsList: [120, 60, 45, 30] };
+const flowSecs = x => x.secsList ? x.secsList.reduce((a, b) => a + b, 0) : x.moves.length * x.secs;
 const HOME_FINISHER = ['Cat-cow', 'Hamstring stretch', 'Quad stretch — left', 'Quad stretch — right', 'Child\'s pose'];
 const FLOW = ['Cat-cow', 'World\'s greatest stretch — left', 'World\'s greatest stretch — right', '90/90 hip switches', 'Couch stretch — left', 'Couch stretch — right', 'Thoracic open book', 'Deep squat hold', 'Child\'s pose', 'Dead bug'];
 const FINISHER = ['Cat-cow', 'BOSU balance — left leg', 'BOSU balance — right leg', 'Half-kneeling hip flexor stretch', 'Thoracic open book'];
@@ -603,7 +608,7 @@ function buildWorkout(k, stage, mode, dayIdx, where) {
       switch (D.kind) {
         case 'strength': {
           const P = strengthRx(stage); note = D.back ? MORNING_SPINE : 'Simple moves, good form. Stop each set with 2–3 good reps left.';
-          steps.push({ type: 'timer', title: 'Warm-up', minutes: Math.min(P.warm, 5), detail: 'Jumping jacks or marching in place, arm circles, 10 easy squats. Get warm, not tired. ' + MORNING_SPINE });
+          steps.push(Object.assign({}, WAKEUP));
           H.order.slice(0, H.counts[stage - 1]).forEach(id => {
             const e = EX[id], hold = repUnit(e.reps) !== 'reps' || /holds/.test(e.reps || '');
             steps.push({ type: 'sets', ex: id, sets: id === 'neck' ? 2 : (D.back && stage === 1 ? 2 : P.sets), reps: e.reps, rest: id === 'neck' || hold ? 45 : Math.min(P.rest, 60) });
@@ -639,7 +644,8 @@ function buildWorkout(k, stage, mode, dayIdx, where) {
       case 'strength': {
         const P = strengthRx(stage); note = D.back ? MORNING_SPINE : P.note;
         if (P.sched) label += ` · Schedule ${P.sched}`;
-        steps.push({ type: 'timer', title: 'Warm-up', minutes: P.warm, detail: 'Easy rower or bike. Get warm, not tired. ' + MORNING_SPINE });
+        steps.push(Object.assign({}, WAKEUP));
+        if (P.warm > 5) steps.push({ type: 'timer', title: 'Warm-up: rower or bike', warmup: true, minutes: P.warm - 5, detail: 'Easy pace. Get warm, not tired. ' + MORNING_SPINE });
         D.order.slice(0, D.counts[stage - 1]).forEach(id => {
           const e = EX[id], hold = e.bw && (repUnit(e.reps) !== 'reps' || /holds/.test(e.reps || ''));
           steps.push({ type: 'sets', ex: id, sets: id === 'neck' ? 2 : (D.back && stage === 1 ? 2 : P.sets), reps: e.reps || P.reps, rest: id === 'neck' || hold ? 45 : P.rest });
@@ -672,7 +678,7 @@ function estMinutes(steps) {
     if (x.type === 'sets') s += x.sets * (40 + x.rest) - x.rest + 30;
     else if (x.type === 'timer') s += x.minutes * 60;
     else if (x.type === 'intervals') s += (x.warm + x.cool) * 60 + x.rounds * (x.work + x.rest);
-    else if (x.type === 'flow') s += x.moves.length * x.secs;
+    else if (x.type === 'flow') s += flowSecs(x);
     else if (x.type === 'check') s += x.optional ? 0 : 60;
   });
   return Math.max(5, Math.round(s / 60));
@@ -684,7 +690,7 @@ function stepSummary(x, stage) {
   }
   if (x.type === 'timer') return [x.title, `${x.minutes} min`];
   if (x.type === 'intervals') return [x.title, `${x.rounds} × ${x.work}s/${x.rest}s`];
-  if (x.type === 'flow') return [x.title, `${Math.round(x.moves.length * x.secs / 60)} min`];
+  if (x.type === 'flow') return [x.title, `${Math.max(1, Math.round(flowSecs(x) / 60))} min`];
   return [x.title, x.optional ? 'optional' : '✓'];
 }
 const unitShort = e => (e.unit || 'lb').replace('lb each', 'lb ea').replace('lb per side', 'lb/side');
@@ -1236,7 +1242,7 @@ function renderStep() {
       <button class="btn go" style="margin-top:10px" onclick="nextStep()">Done with this</button>`;
     if (W.timer.running) runTick();
   } else if (x.type === 'flow') {
-    if (!W.timer) W.timer = { phases: x.moves.map((m, i) => ({ label: m, secs: x.secs, sub: i < x.moves.length - 1 ? 'Next: ' + x.moves[i + 1] : 'Last one', cls: 'ease' })), p: 0, left: x.secs, running: false, endsAt: 0 };
+    if (!W.timer) W.timer = { phases: x.moves.map((m, i) => ({ label: m, secs: x.secsList ? x.secsList[i] : x.secs, sub: i < x.moves.length - 1 ? 'Next: ' + x.moves[i + 1] : 'Last one', cls: 'ease' })), p: 0, left: x.secsList ? x.secsList[0] : x.secs, running: false, endsAt: 0 };
     const ph = W.timer.phases[W.timer.p] || W.timer.phases[W.timer.phases.length - 1];
     body = `<div class="eyebrow">Step ${W.i + 1} of ${W.steps.length} · ${esc(x.title)}</div>
       <div class="exname" id="phase" style="text-align:center;margin-top:18px">${esc(ph.label)}</div>
@@ -1303,7 +1309,7 @@ function addMore(key) {
   else if (key === 'core') add = coreFinisher().map(id => setsStep(id));
   else if (key === 'cardio' || key === 'z2') add = [{ type: 'timer', title: key === 'z2' ? 'Bonus Zone 2' : 'Bonus cardio', minutes: 10, detail: atHome() ? 'Talking pace. Brisk walk, marching or easy jumping jacks.' : 'Talking pace. Incline walk, bike or rower.', extra: true }];
   else if (key === 'full') {
-    const full = buildWorkout(W.k, W.stage, 'planned', W.di, W.where).steps.filter(x => !x.finisher && x.title !== 'Warm-up');
+    const full = buildWorkout(W.k, W.stage, 'planned', W.di, W.where).steps.filter(x => !x.finisher && !x.warmup && x.title !== 'Warm-up');
     add = full.filter(x => !(x.type === 'sets' && W.steps.some(y => y.ex === x.ex && y.type === 'sets'))).map(x => Object.assign({}, x, { extra: true }));
   }
   if (!add.length) { noMore(); return; }
@@ -1391,7 +1397,7 @@ function nextStep() {
   clearInterval(tick); endRest();
   const cx = W.steps[W.i];
   if (cx && cx.type !== 'sets' && cx.type !== 'check') {
-    const T = W.timer; let min = cx.type === 'timer' ? cx.minutes : cx.type === 'flow' ? Math.max(1, Math.round(cx.moves.length * cx.secs / 60)) : Math.round(((cx.warm + cx.cool) * 60 + cx.rounds * (cx.work + cx.rest)) / 60);
+    const T = W.timer; let min = cx.type === 'timer' ? cx.minutes : cx.type === 'flow' ? Math.max(1, Math.round(flowSecs(cx) / 60)) : Math.round(((cx.warm + cx.cool) * 60 + cx.rounds * (cx.work + cx.rest)) / 60);
     if (T && T.started) { const total = T.total || (T.phases ? T.phases.reduce((a, p) => a + p.secs, 0) : 0); const left = T.running ? (T.endsAt - Date.now()) / 1000 : (T.left || 0); const doneSecs = T.phases ? T.phases.slice(0, T.p).reduce((a, p) => a + p.secs, 0) + (T.phases[T.p] ? T.phases[T.p].secs - left : 0) : total - left; min = Math.max(1, Math.round(doneSecs / 60)); }
     W.timed[W.i] = { name: cx.title, min };
   }
