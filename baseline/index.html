@@ -272,6 +272,7 @@ nav svg{width:24px;height:24px}
 <div id="scroller"><div id="view" class="view"></div></div>
 <nav id="nav"></nav>
 <div id="toast" class="toast"></div>
+<script src="../muscles.js"></script>
 <script>
 /* ═══════════════ Baseline — personal health dashboard ═══════════════
    This file is public and holds no personal data. Your targets, plan, labs and
@@ -787,6 +788,62 @@ function strengthCard() {
     <div class="tiny dim" style="margin-top:8px">Weighted lifts use estimated 1-rep max (weight × (1 + reps/30)), so more reps at the same weight counts as progress.</div></div>`;
 }
 
+
+/* ── Muscle map: which muscle groups Show Up sessions have (and haven't) hit lately ── */
+const BODY_FRONT = [
+  ['neck', 'rect', { x: 45, y: 27, width: 10, height: 6, rx: 2 }],
+  ['shoulders', 'ellipse', { cx: 31, cy: 42, rx: 7, ry: 7 }], ['shoulders', 'ellipse', { cx: 69, cy: 42, rx: 7, ry: 7 }],
+  ['chest', 'path', { d: 'M37 40 Q48 37 49 40 L49 55 Q42 58 35 54 Q33 46 37 40 Z' }], ['chest', 'path', { d: 'M63 40 Q52 37 51 40 L51 55 Q58 58 65 54 Q67 46 63 40 Z' }],
+  ['biceps', 'ellipse', { cx: 24.5, cy: 61, rx: 4.3, ry: 9 }], ['biceps', 'ellipse', { cx: 75.5, cy: 61, rx: 4.3, ry: 9 }],
+  ['forearms', 'ellipse', { cx: 20.5, cy: 88, rx: 3.8, ry: 11 }], ['forearms', 'ellipse', { cx: 79.5, cy: 88, rx: 3.8, ry: 11 }],
+  ['abs', 'rect', { x: 44, y: 59, width: 12, height: 39, rx: 4 }],
+  ['obliques', 'path', { d: 'M36 61 L42 60 L42 96 L37 93 Q34 78 36 61 Z' }], ['obliques', 'path', { d: 'M64 61 L58 60 L58 96 L63 93 Q66 78 64 61 Z' }],
+  ['quads', 'ellipse', { cx: 42, cy: 140, rx: 6.5, ry: 20 }], ['quads', 'ellipse', { cx: 58, cy: 140, rx: 6.5, ry: 20 }],
+  ['calves', 'ellipse', { cx: 41.5, cy: 184, rx: 3.6, ry: 13 }], ['calves', 'ellipse', { cx: 58.5, cy: 184, rx: 3.6, ry: 13 }]
+];
+const BODY_BACK = [
+  ['neck', 'rect', { x: 45, y: 26, width: 10, height: 5, rx: 2 }],
+  ['upperback', 'path', { d: 'M41 32 L59 32 L66 39 L59 51 L50 56 L41 51 L34 39 Z' }],
+  ['shoulders', 'ellipse', { cx: 31, cy: 42, rx: 7, ry: 7 }], ['shoulders', 'ellipse', { cx: 69, cy: 42, rx: 7, ry: 7 }],
+  ['lats', 'path', { d: 'M35 50 L44 56 L46 80 Q40 84 35 74 Q32 62 35 50 Z' }], ['lats', 'path', { d: 'M65 50 L56 56 L54 80 Q60 84 65 74 Q68 62 65 50 Z' }],
+  ['triceps', 'ellipse', { cx: 24.5, cy: 61, rx: 4.3, ry: 9 }], ['triceps', 'ellipse', { cx: 75.5, cy: 61, rx: 4.3, ry: 9 }],
+  ['forearms', 'ellipse', { cx: 20.5, cy: 88, rx: 3.8, ry: 11 }], ['forearms', 'ellipse', { cx: 79.5, cy: 88, rx: 3.8, ry: 11 }],
+  ['lowerback', 'rect', { x: 43, y: 83, width: 14, height: 18, rx: 4 }],
+  ['glutes', 'ellipse', { cx: 43, cy: 112, rx: 7.5, ry: 8 }], ['glutes', 'ellipse', { cx: 57, cy: 112, rx: 7.5, ry: 8 }],
+  ['hamstrings', 'ellipse', { cx: 42, cy: 143, rx: 6, ry: 17 }], ['hamstrings', 'ellipse', { cx: 58, cy: 143, rx: 6, ry: 17 }],
+  ['calves', 'ellipse', { cx: 41.5, cy: 182, rx: 4.3, ry: 12 }], ['calves', 'ellipse', { cx: 58.5, cy: 182, rx: 4.3, ry: 12 }]
+];
+const BODY_BASE = `<ellipse cx="50" cy="15" rx="9.5" ry="11.5"/><rect x="45" y="24" width="10" height="10" rx="3"/>
+  <path d="M30 36 Q50 30 70 36 L74 60 L70 100 Q68 110 66 116 L34 116 Q32 110 30 100 L26 60 Z"/>
+  <path d="M31 37 Q21 39 19.5 52 L15.5 100 L14 126 Q17 131 20 126 L24.5 100 L29 62 Z"/><path d="M69 37 Q79 39 80.5 52 L84.5 100 L86 126 Q83 131 80 126 L75.5 100 L71 62 Z"/>
+  <path d="M34 112 L49.5 116 L49 160 L47 200 L46 212 L37 212 L36.5 200 L35 160 Z"/><path d="M66 112 L50.5 116 L51 160 L53 200 L54 212 L63 212 L63.5 200 L65 160 Z"/>`;
+function bodySvg(parts, L) {
+  const op = [0, .36, .58, .8, 1];
+  const shape = ([m, tag, a]) => { const lv = L.byMuscle[m].level;
+    return `<${tag} ${Object.entries(a).map(([k, v]) => `${k}="${v}"`).join(' ')} fill="${lv ? 'var(--train)' : 'var(--card3)'}" fill-opacity="${lv ? op[lv] : 1}" stroke="var(--line2)" stroke-width=".6" onclick="muscleTip('${m}')" style="cursor:pointer"><title>${esc(MUSCLE_GROUPS.find(g => g.id === m).name)}</title></${tag}>`; };
+  return `<svg viewBox="8 0 84 216" style="width:100%;max-width:150px;display:block;margin:0 auto"><g fill="var(--card2)" stroke="var(--line2)" stroke-width=".8">${BODY_BASE}</g>${parts.map(shape).join('')}</svg>`;
+}
+let lastMuscleLoad = null;
+function muscleTip(m) {
+  const L = lastMuscleLoad; if (!L) return; const o = L.byMuscle[m], g = MUSCLE_GROUPS.find(x => x.id === m);
+  toast(`${g.name}: ${o.sets ? (Math.round(o.sets * 2) / 2) + ' sets' : 'not hit'} in ${trendRange.muscle} days${o.last ? ' · last ' + (o.daysAgo === 0 ? 'today' : o.daysAgo === 1 ? 'yesterday' : o.daysAgo + ' days ago') : ''}`);
+}
+function muscleCard() {
+  const su = showup();
+  const head = `<div class="cardhead"><h2>Muscle map</h2><div class="seg">${[7, 14, 28].map(d => `<button class="${trendRange.muscle === d ? 'on' : ''}" onclick="trendRange.muscle=${d};render()">${d}d</button>`).join('')}</div></div>`;
+  if (!su || !su.history || typeof muscleLoad !== 'function') return `<div class="card" id="muscles">${head}<div class="empty">Connect GitHub in Settings to read Show Up.</div></div>`;
+  const L = lastMuscleLoad = muscleLoad(su.history, trendRange.muscle, today());
+  const hit = MUSCLE_GROUPS.filter(g => L.byMuscle[g.id].level > 0).length;
+  const need = neglectedMuscles(L, 3).filter(m => m.level < 3);
+  const ago = m => m.daysAgo == null ? (m.sets ? 'only as a helper so far' : 'not hit yet') : m.daysAgo === 0 ? 'last hit today' : m.daysAgo === 1 ? 'last hit yesterday' : `last hit ${m.daysAgo} days ago`;
+  return `<div class="card" id="muscles">${head}
+    <div class="small muted" style="margin:-2px 0 10px">${hit} of ${MUSCLE_GROUPS.length} muscle groups hit · ${L.sessions} session${L.sessions === 1 ? '' : 's'}${L.cardioMin ? ` · ${Math.round(L.cardioMin)} min cardio` : ''}</div>
+    <div class="grid2" style="align-items:end"><div>${bodySvg(BODY_FRONT, L)}<div class="tiny dim" style="text-align:center;margin-top:4px">Front</div></div><div>${bodySvg(BODY_BACK, L)}<div class="tiny dim" style="text-align:center;margin-top:4px">Back</div></div></div>
+    <div class="legend" style="justify-content:center;flex-wrap:wrap"><span><i style="background:var(--card3);width:10px;height:10px;border-radius:3px"></i>Not hit</span>${[1, 2, 3, 4].map((lv, i) => `<span><i style="background:var(--train);opacity:${[.36, .58, .8, 1][i]};width:10px;height:10px;border-radius:3px"></i>${['Light', 'Some', 'Close', 'On target'][i]}</span>`).join('')}</div>
+    ${need.length ? `<div class="eyebrow" style="margin-top:14px">Needs attention</div>${need.map(m => `<div class="src"><div style="flex:1;min-width:0"><div>${esc(m.name)}</div><div class="tiny dim">${m.sets ? (Math.round(m.sets * 2) / 2) + ' sets · ' : ''}${ago(m)}</div></div><span class="tiny" style="color:var(--train);font-weight:600;text-align:right">${esc(m.pick)}<br><span class="dim" style="font-weight:400">or Full body</span></span></div>`).join('')}` : `<div class="small" style="margin-top:12px;color:var(--train)">Every muscle group is close to target. Nicely balanced.</div>`}
+    <div class="tiny dim" style="margin-top:8px">From logged Show Up sets. Main muscles count a full set, helpers half. On target ≈ ${MUSCLE_WEEKLY_TARGET} sets a week. Tap a muscle for detail.</div></div>`;
+}
+
 /* ── 3. Sleep rhythm: 5:30 wake streak + evening countdown ── */
 function wakeStreak() {
   const c = oura(); if (!c || !c.nights || !c.nights.length) return null;
@@ -832,7 +889,7 @@ function toggleCheck(id) {
 function addWater(ml) { editDay(today(), d => { d.water = Math.max(0, d.water + ml); }); render(); }
 
 /* ─────────── TRENDS ─────────── */
-let trendRange = { body: '90', bodyField: 'w' };
+let trendRange = { body: '90', bodyField: 'w', muscle: 7 };
 function renderTrends(focus) {
   const k = today(), t = T();
   let h = `<div class="head"><div><div class="eyebrow">How it's moving</div><h1>Trends</h1></div></div>`;
@@ -878,6 +935,7 @@ function renderTrends(focus) {
   h += `<div class="card"><div class="cardhead"><h2>Training</h2><span class="tiny dim">Show Up sessions / week${showupStage() ? ' · stage ' + showupStage() : ''}</span></div>${barChart(weeks, t.sessions)}
     ${showup() ? '' : '<div class="empty">Connect GitHub in Settings to read Show Up.</div>'}</div>`;
 
+  h += muscleCard();
   h += strengthCard();
 
   // HRV & RHR
@@ -1568,7 +1626,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1797174162';
+const APP_VERSION = '1797174163';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;

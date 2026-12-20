@@ -235,6 +235,7 @@ code{background:var(--paper2);padding:2px 5px;border-radius:5px;font-size:12.5px
 <div id="toast"></div>
 <canvas id="confetti"></canvas>
 
+<script src="muscles.js"></script>
 <script>
 'use strict';
 /* ═══════════════════════ DATES ═══════════════════════ */
@@ -391,8 +392,14 @@ const DAYS = {
   5: { n: 6, title: 'Arms, Neck & Calves', short: 'Arms', kind: 'strength', order: ['inclinecurl', 'ohtri', 'captain', 'bbcurl', 'pushdown', 'calfstand', 'tib', 'neck'], counts: [2, 5, 7, 8],
        cal: '10-minute warmup + 50–60 minutes training. Alternate Schedule A & B.\nBiceps: incline curl / dumbbell curls\nTriceps: overhead extensions / dips\nCalves: standing / seated raises, tibialis raises\nNeck exercises' },
   6: { n: 7, title: 'HIIT', short: 'HIIT', kind: 'hiit',
-       cal: '20–60 seconds all-out sprint + 10 seconds rest × 8–12 rounds.\nAssault bike, sprint intervals, rowing, ski machine. Pick something you can do with perfect form.' }
+       cal: '20–60 seconds all-out sprint + 10 seconds rest × 8–12 rounds.\nAssault bike, sprint intervals, rowing, ski machine. Pick something you can do with perfect form.' },
+  // Extra workouts: pick them any day from "Swap workout". Not part of the 7-day calendar plan.
+  7: { n: '+', extra: true, gymOnly: true, title: 'Kettlebell full-body', short: 'KB', kind: 'strength', order: ['kbswing', 'kbpress', 'kbrow', 'kbwindmill'], counts: [2, 3, 4, 4],
+       cal: 'From a Trainwithmurph reel ("Joe Rogan\'s full-body kettlebell workout"): single-arm swings, presses, windmills, renegade rows, 3×10 per arm. Beginner 20–35 lb. Windmills start at Stage 3.' },
+  8: { n: '+', extra: true, title: 'Full body', short: 'Full', kind: 'strength', order: ['gobletsq', 'latpull', 'inclinedb', 'dbrdl', 'seatedrow', 'dbpress', 'farmer'], counts: [2, 4, 6, 7],
+       cal: 'Every major muscle group in one session. Good when you\'ve missed days or want to fill gaps on the muscle map.' }
 };
+const PLAN_DAYS = [0, 1, 2, 3, 4, 5, 6], EXTRA_DAYS = [7, 8];
 
 /* Exercise library. w = starting weight (lb). old = logged before the 6-month break (start ~80% at stages 1–2).
    unit: what the weight means. how = short steps. back = spine-safe cue. */
@@ -469,6 +476,19 @@ const EX = {
                 how: ['Cable high, elbows tucked at your sides.', 'Push down until your arms are straight; spread the rope at the bottom.', 'Let it rise to about 90° at the elbow, then repeat.'] },
   tib:        { name: 'Tibialis raise', bw: true, reps: '15–20', gear: 'Wall',
                 how: ['Back against a wall, heels about a foot out.', 'Lift your toes toward your shins as high as you can.', 'Lower slowly.'] },
+  // kettlebell
+  kbswing:    { name: 'Single-arm kettlebell swing', w: 20, unit: 'lb', reps: '10 each arm', gear: 'Kettlebell',
+                how: ['Bell a foot in front of you. Hinge, grab it with one hand, flat back.', 'Hike it back between your legs, then snap your hips forward so it floats to chest height.', 'Let it fall back into the hinge. All reps, then switch hands.'],
+                back: 'The hips do the work, not your arms or low back. Stand tall at the top: no leaning back.' },
+  kbpress:    { name: 'Kettlebell press', w: 20, unit: 'lb', reps: '10 each arm', gear: 'Kettlebell',
+                how: ['Clean the bell to your shoulder: handle in your palm, bell resting on your forearm.', 'Squeeze your glutes and abs, press straight overhead.', 'Lower to the shoulder under control. All reps, then switch.'],
+                back: 'Ribs down: don\'t lean back to finish the press.' },
+  kbrow:      { name: 'Renegade row', w: 20, unit: 'lb', reps: '10 each arm', gear: 'Kettlebells or dumbbells',
+                how: ['High plank with hands on two bells, feet wide for balance.', 'Row one bell to your ribs without twisting your hips.', 'Set it down and switch sides. Knees down is fine.'],
+                back: 'Hips stay square to the floor. That anti-twist work is the point.' },
+  kbwindmill: { name: 'Kettlebell windmill', w: 10, unit: 'lb', reps: '6 each side', gear: 'Kettlebell (light)',
+                how: ['Press a light bell overhead, feet angled away from it.', 'Push your hip out toward the bell and slide your free hand down your leg, eyes on the bell.', 'Go only as low as feels smooth, then stand back up.'],
+                back: 'Start very light and keep the range comfortable. Skip it on mornings your back feels stiff.' },
   // home / bodyweight (no equipment: floor, wall, chair, couch, towel, a stair)
   bwsquat:    { name: 'Bodyweight squat', bw: true, reps: '15', gear: 'Floor', how: ['Feet shoulder-width.', 'Sit down to full depth with your chest tall. 3 seconds down.', 'Stand up and squeeze your glutes.'] },
   pushup:     { name: 'Push-ups', bw: true, reps: '10', gear: 'Floor', how: ['Hands under your shoulders.', 'Body straight from head to heels (knees down is fine).', 'Lower your chest to the floor and press up.'],
@@ -499,8 +519,10 @@ const HOME = {
   1: { order: ['bwsquat', 'revlunge', 'bridge', 'calfbw', 'wallsit'], counts: [2, 4, 5, 5] },
   2: { order: ['plank', 'sideplank', 'birddog', 'superman', 'bridge'], counts: [4, 5, 5, 5] },
   3: { order: ['pushup', 'superman', 'widepush', 'plank', 'neck'], counts: [2, 4, 5, 5] },
-  5: { order: ['chairdip', 'situp', 'diamond', 'calfbw', 'neck'], counts: [2, 4, 5, 5] }
+  5: { order: ['chairdip', 'situp', 'diamond', 'calfbw', 'neck'], counts: [2, 4, 5, 5] },
+  8: { order: ['bwsquat', 'pushup', 'revlunge', 'superman', 'plank', 'chairdip'], counts: [2, 4, 5, 6] }
 };
+HOME[7] = HOME[8]; // no kettlebell at home: the bodyweight full body stands in
 const HOME_OK = new Set([].concat(...Object.values(HOME).map(h => h.order), ['bridge', 'plank', 'pushup', 'revlunge']));
 /* Morning wake-up routine (from the "Chinese grandpa" reel), back-safe: standing swings instead of the forward fold. */
 const WAKEUP = { type: 'flow', title: 'Warm-up: morning wake-up', warmup: true,
@@ -841,12 +863,12 @@ function renderToday() {
       ${ents.length ? `<div class="small muted" style="margin-top:10px">${ents.filter(e => e.sets).length} exercises logged · see Progress → Workout log</div>` : ''}
       <button class="skip" onclick="pickWorkout()">Log another workout today</button>
     </div>
-    <div class="card"><div class="eyebrow">Tomorrow · Day ${tm.n}</div><h3 style="margin-top:4px">${esc(tm.title)} · ${tomorrow.minutes} min</h3>
+    <div class="card"><div class="eyebrow">Tomorrow · ${tm.extra ? 'Extra workout' : 'Day ' + tm.n}</div><h3 style="margin-top:4px">${esc(tm.title)} · ${tomorrow.minutes} min</h3>
       <div class="small muted">${st.weekHit ? 'Your week is already counted. Tomorrow is a bonus day.' : 'After you brush your teeth: gym clothes on, head down.'}</div></div>`;
   } else {
     html += `<div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div class="eyebrow">Day ${D.n} of your plan${di !== dowOf(t) ? ' · swapped' : ''}</div>
+        <div class="eyebrow">${D.extra ? 'Extra workout' : `Day ${D.n} of your plan${di !== dowOf(t) ? ' · swapped' : ''}`}</div>
         <span class="badge ${todayMode === 'planned' && todayWhere === 'gym' ? 'flame' : ''}">${esc(W.label)}</span>
       </div>
       <h2 style="margin-top:6px">${esc(D.title)}</h2>
@@ -892,9 +914,18 @@ function renderToday() {
 function setMode(m) { if (m === 'travel') { m = 'planned'; setWhere('home', true); } todayMode = m; S.modeOverride = { [today()]: m }; save(); renderToday(); }
 function setWhere(w, quiet) { todayWhere = w; S.whereOverride = { [today()]: w }; save(); if (!quiet) renderToday(); }
 function pickWorkout() {
-  const t = today(), si = stageInfo(t);
-  sheet(`<h3>Pick a workout</h3><div class="small muted">Any workout counts toward your week.</div>
-    ${[1, 3, 2, 5, 0, 4, 6].map(i => { const w = buildWorkout(t, si.stage, 'planned', i, todayWhere || defaultWhere(t)); return `<button class="checkbig" style="margin:8px 0 0" onclick="chooseDay(${i})"><div class="box">${i === dayFor(t) ? '✓' : ''}</div><div><b>${esc(DAYS[i].title)}</b><br><span class="small muted">${w.minutes} min · ${DAYS[i].short === 'Back' ? 'core, pulls, carries' : esc(w.steps.filter(x => x.type === 'sets').slice(0, 3).map(x => EX[x.ex].name).join(', ') || w.steps[0].title)}</span></div></button>`; }).join('')}
+  const t = today(), si = stageInfo(t), where = todayWhere || defaultWhere(t);
+  const row = i => { const w = buildWorkout(t, si.stage, 'planned', i, where);
+    return `<button class="checkbig" style="margin:8px 0 0" onclick="chooseDay(${i})"><div class="box">${i === dayFor(t) ? '✓' : ''}</div><div><b>${esc(DAYS[i].title)}</b>${DAYS[i].extra && where === 'home' && DAYS[i].gymOnly ? ' <span class="small muted">(bodyweight at home)</span>' : ''}<br><span class="small muted">${w.minutes} min · ${DAYS[i].short === 'Back' ? 'core, pulls, carries' : esc(w.steps.filter(x => x.type === 'sets').slice(0, 3).map(x => EX[x.ex].name).join(', ') || w.steps[w.steps.length - 1].title)}</span></div></button>`; };
+  let hint = '';
+  try {
+    const nm = neglectedMuscles(muscleLoad(S.history, 7, t), 3);
+    if (nm.length && nm[0].level < 3) hint = `<div class="banner plain" style="margin:10px 0 4px"><span class="ico">🎯</span><div>Least trained this week: ${nm.filter(m => m.level < 3).map(m => `<b>${esc(m.name.toLowerCase())}</b> (${esc(m.pick)})`).join(', ')}.</div></div>`;
+  } catch (e) {}
+  sheet(`<h3>Pick a workout</h3><div class="small muted">Any workout counts toward your week.</div>${hint}
+    ${[1, 3, 2, 5, 0, 4, 6].map(row).join('')}
+    <div class="eyebrow" style="margin:16px 0 0">More options</div>
+    ${EXTRA_DAYS.map(row).join('')}
     <button class="btn ghost" style="margin-top:12px" onclick="closeSheet()">Cancel</button>`);
 }
 function chooseDay(i) {
