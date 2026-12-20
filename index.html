@@ -251,7 +251,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 /* ═══════════════════════ STATE ═══════════════════════ */
 const LS = 'showup_v1', OURA_TOKEN = 'showup_oura', OURA_CACHE = 'showup_oura_cache';
 const defaults = () => ({
-  startDate: null, goal: 7, goalWeeks: 4, history: {}, weights: {}, seenMilestones: [], seenWeekMilestones: [], modeOverride: {}, dayOverride: {}, jointLog: {},
+  startDate: null, goal: 7, goalWeeks: 4, history: {}, weights: {}, seenMilestones: [], seenWeekMilestones: [], modeOverride: {}, whereOverride: {}, dayOverride: {}, jointLog: {},
   settings: { skiDate: '2027-02-17', travel: [{ from: '2026-12-24', to: '2027-01-03' }], ouraClientId: '', stage: 'auto', weeklyTarget: 3 }
 });
 let S = loadState();
@@ -469,13 +469,63 @@ const EX = {
                 how: ['Cable high, elbows tucked at your sides.', 'Push down until your arms are straight; spread the rope at the bottom.', 'Let it rise to about 90° at the elbow, then repeat.'] },
   tib:        { name: 'Tibialis raise', bw: true, reps: '15–20', gear: 'Wall',
                 how: ['Back against a wall, heels about a foot out.', 'Lift your toes toward your shins as high as you can.', 'Lower slowly.'] },
-  // away-from-gym
-  bwsquat:    { name: 'Bodyweight squat', bw: true, reps: '15', how: ['Feet shoulder-width.', 'Sit down to full depth with your chest tall.', 'Stand up and squeeze your glutes.'] },
-  pushup:     { name: 'Push-ups', bw: true, reps: '10', how: ['Hands under your shoulders.', 'Body straight from head to heels (knees down is fine).', 'Lower your chest to the floor and press up.'] },
-  revlunge:   { name: 'Reverse lunge', bw: true, reps: '10 each leg', how: ['Step one foot back.', 'Lower until your back knee nearly touches the floor.', 'Drive through the front heel to stand.'] },
-  bridge:     { name: 'Glute bridge', bw: true, reps: '15', how: ['On your back, knees bent, feet flat.', 'Drive your hips up and squeeze your glutes for 1 second.', 'Lower slowly.'] },
-  plank:      { name: 'Plank', bw: true, reps: '30 s', how: ['Forearms under your shoulders.', 'Body straight, ribs down, glutes squeezed.', 'Breathe and hold.'] }
+  // home / bodyweight (no equipment: floor, wall, chair, couch, towel, a stair)
+  bwsquat:    { name: 'Bodyweight squat', bw: true, reps: '15', gear: 'Floor', how: ['Feet shoulder-width.', 'Sit down to full depth with your chest tall. 3 seconds down.', 'Stand up and squeeze your glutes.'] },
+  pushup:     { name: 'Push-ups', bw: true, reps: '10', gear: 'Floor', how: ['Hands under your shoulders.', 'Body straight from head to heels (knees down is fine).', 'Lower your chest to the floor and press up.'],
+                back: 'Squeeze your glutes so your hips don\'t sag.' },
+  revlunge:   { name: 'Reverse lunge', bw: true, reps: '10 each leg', gear: 'Floor', how: ['Step one foot back.', 'Lower until your back knee nearly touches the floor.', 'Drive through the front heel to stand.'] },
+  bridge:     { name: 'Glute bridge', bw: true, reps: '15', gear: 'Floor', how: ['On your back, knees bent, feet flat.', 'Drive your hips up and squeeze your glutes for 1 second.', 'Lower slowly.'] },
+  plank:      { name: 'Plank', bw: true, reps: '30 s', gear: 'Floor', how: ['Forearms under your shoulders.', 'Body straight, ribs down, glutes squeezed.', 'Breathe and hold.'] },
+  splitsq:    { name: 'Bulgarian split squat', bw: true, reps: '8 each leg', gear: 'Couch or chair',
+                how: ['Stand two big steps in front of a couch, top of your back foot on the cushion.', 'Lower straight down until your front thigh is about parallel.', 'Drive up through the front heel. All reps, then switch legs.'],
+                back: 'Stay tall. Your best stand-in for the leg press at home.' },
+  slrdl:      { name: 'Single-leg Romanian deadlift', bw: true, reps: '8 each leg', gear: 'Floor (wall for balance)',
+                how: ['Stand on one leg, knee soft. Fingertips on a wall if you need it.', 'Hinge at the hips and let the free leg float back until your body is near level.', 'Squeeze the standing glute to come up. Hips stay square to the floor.'],
+                back: 'It\'s a hip hinge: back long and flat the whole time.' },
+  slidecurl:  { name: 'Towel hamstring slide', bw: true, reps: '8', gear: 'Towel on a hard floor',
+                how: ['On your back, heels on a towel (or in socks) on a hard floor.', 'Lift your hips into a bridge.', 'Slide your heels out slowly, then pull them back in. Keep the hips up.'],
+                back: 'Stands in for the TRX curl. Too hard? Let your hips touch down between reps.' },
+  slbridge:   { name: 'Single-leg glute bridge', bw: true, reps: '10 each leg', gear: 'Floor',
+                how: ['On your back, one foot flat, the other leg straight in the air.', 'Drive through the planted heel and lift your hips. Pause 1 second.', 'Lower slowly. All reps, then switch.'],
+                back: 'Hips stay level. Glutes take load off the low back.' },
+  slcalf:     { name: 'Single-leg calf raise', bw: true, reps: '12 each leg', gear: 'Stair or step',
+                how: ['Ball of one foot on a stair edge, hand on the rail or wall.', 'Drop your heel for a full stretch.', 'Rise as high as you can and pause 1 second.'] },
+  wallsit:    { name: 'Wall sit', bw: true, reps: '30–45 s', gear: 'Wall',
+                how: ['Back flat on a wall, slide down until your knees are at about 90°.', 'Knees over ankles, weight in your heels.', 'Breathe and hold.'] },
+  deadbug:    { name: 'Dead bug', bw: true, reps: '6 each side', gear: 'Floor',
+                how: ['On your back, arms up, knees bent at 90° over your hips.', 'Press your low back gently into the floor.', 'Slowly lower the opposite arm and leg toward the floor, return, switch.'],
+                back: 'If your low back lifts off the floor, shorten the reach.' },
+  proneytw:   { name: 'Prone Y-T-W raise', bw: true, reps: '6 each letter', gear: 'Floor',
+                how: ['Lie face down, forehead on a towel, thumbs up.', 'Lift your arms into a Y, then a T, then a W, squeezing your shoulder blades.', 'Hold each 2 seconds. Small lifts are fine.'],
+                back: 'Upper-back and posture work: the home version of face pulls.' },
+  tablerow:   { name: 'Table row', bw: true, reps: '8', gear: 'Sturdy table',
+                how: ['Lie under a sturdy table, chest under the edge, and grip the edge.', 'Body straight (or knees bent to make it easier), pull your chest to the table.', 'Lower slowly. No solid table? Do door-frame rows or extra Y-T-W raises.'],
+                back: 'Test the table with your weight first. Your home stand-in for rows and pulldowns.' },
+  pikepush:   { name: 'Pike push-up', bw: true, reps: '6–8', gear: 'Floor',
+                how: ['From a push-up, walk your feet in so your hips go up into an upside-down V.', 'Bend your elbows and lower the top of your head toward the floor.', 'Press back up. Your home shoulder press.'] },
+  declinepush:{ name: 'Feet-up push-up', bw: true, reps: '8', gear: 'Couch or chair',
+                how: ['Feet on the couch, hands on the floor under your shoulders.', 'Body straight, lower your chest to the floor.', 'Press up. Hits the upper chest like the incline press.'],
+                back: 'Glutes tight so your low back doesn\'t sag.' },
+  diamond:    { name: 'Close-grip push-up', bw: true, reps: '8', gear: 'Floor',
+                how: ['Hands just inside shoulder-width, elbows tucked along your ribs.', 'Lower your chest to your hands.', 'Press up. Triceps do most of the work. Knees down is fine.'] },
+  chairdip:   { name: 'Chair dip', bw: true, reps: '10', gear: 'Sturdy chair or couch',
+                how: ['Hands on the chair edge behind you, knees bent, feet flat.', 'Lower until your upper arms are about level with the floor, no deeper.', 'Press back up.'],
+                back: 'Stop at 90° to keep your shoulders happy.' },
+  towelcurl:  { name: 'Towel curl', bw: true, reps: '8 (3-sec reps)', gear: 'Towel',
+                how: ['Stand on the middle of a towel, one end in each hand.', 'Curl up while your foot pushes down against you: make it hard.', 'Take 3 seconds up and 3 down, fighting the whole way.'] },
+  revcrunch:  { name: 'Reverse crunch', bw: true, reps: '10', gear: 'Floor',
+                how: ['On your back, knees bent at 90° over your hips, hands by your sides.', 'Curl your pelvis up off the floor a few inches.', 'Lower slowly without swinging. The home captain\'s chair.'],
+                back: 'Small, controlled range. No neck pulling.' }
 };
+/* Home version of each strength day: same muscles, bodyweight only. Order = priority, counts by stage. */
+const HOME = {
+  1: { order: ['bwsquat', 'slrdl', 'splitsq', 'slidecurl', 'revlunge', 'slbridge', 'slcalf', 'wallsit'], counts: [2, 5, 7, 8] },
+  2: { order: ['birddog', 'curlup', 'sideplank', 'deadbug', 'proneytw', 'tablerow', 'slbridge', 'plank'], counts: [4, 6, 8, 8] },
+  3: { order: ['pushup', 'tablerow', 'pikepush', 'proneytw', 'declinepush', 'neck'], counts: [2, 4, 5, 6] },
+  5: { order: ['diamond', 'towelcurl', 'revcrunch', 'chairdip', 'slcalf', 'tib', 'neck'], counts: [2, 4, 6, 7] }
+};
+const HOME_OK = new Set([].concat(...Object.values(HOME).map(h => h.order), ['bridge', 'plank', 'pushup', 'revlunge']));
+const HOME_FINISHER = ['Cat-cow', 'Single-leg balance — left', 'Single-leg balance — right', 'Half-kneeling hip flexor stretch', 'Thoracic open book'];
 const FLOW = ['Cat-cow', 'World\'s greatest stretch — left', 'World\'s greatest stretch — right', '90/90 hip switches', 'Couch stretch — left', 'Couch stretch — right', 'Thoracic open book', 'Deep squat hold', 'Child\'s pose', 'Dead bug'];
 const FINISHER = ['Cat-cow', 'BOSU balance — left leg', 'BOSU balance — right leg', 'Half-kneeling hip flexor stretch', 'Thoracic open book'];
 const MORNING_SPINE = 'Back tip: for the first hour after waking, skip toe-touches and sit-ups. The core moves here are spine-friendly.';
@@ -559,14 +609,48 @@ function strengthRx(stage) {
 function isTravel(k) { return (S.settings.travel || []).some(r => r.from && r.to && k >= r.from && k <= r.to); }
 function dayFor(k) { const o = S.dayOverride && S.dayOverride[k]; return o != null ? +o : dowOf(k); }
 
-function buildWorkout(k, stage, mode, dayIdx) {
+function buildWorkout(k, stage, mode, dayIdx, where) {
+  if (mode === 'travel') { mode = 'planned'; where = 'home'; } // old "Away" mode = home version
+  where = where === 'home' ? 'home' : 'gym';
   const di = dayIdx != null ? dayIdx : dayFor(k), D = DAYS[di], steps = [];
   let label = `Stage ${stage} · ${STAGES[stage - 1].name}`, note = '';
-  if (mode === 'travel') {
-    label = 'Away-from-gym version';
-    if (D.kind === 'zone2' || D.kind === 'cardio') steps.push({ type: 'timer', title: 'Brisk walk', minutes: [15, 25, 35, 45][stage - 1], detail: 'Outside or a hotel treadmill. Conversational pace.' });
-    else ['bwsquat', 'pushup', 'revlunge', 'bridge', 'plank'].forEach(id => steps.push({ type: 'sets', ex: id, sets: stage === 1 ? 2 : 3, reps: EX[id].reps, rest: 45 }));
-    note = 'Long drive or flight? Get up and stretch every 1–2 hours and keep drinking water.';
+  if (where === 'home') {
+    const H = HOME[di];
+    if (mode === 'min') {
+      label = '5-minute version · home';
+      note = 'Small days still count toward your week.';
+      if (D.kind === 'strength') H.order.slice(0, 2).forEach(id => steps.push({ type: 'sets', ex: id, sets: 1, reps: EX[id].reps, rest: 30 }));
+      else steps.push({ type: 'timer', title: 'Easy cardio', minutes: 5, detail: 'March in place, stair step-ups or a brisk walk. Five minutes counts.' });
+    } else {
+      label = `Home · Stage ${stage} · ${STAGES[stage - 1].name}`;
+      switch (D.kind) {
+        case 'strength': {
+          const P = strengthRx(stage); note = D.back ? MORNING_SPINE : 'Bodyweight: go slow on the way down and stop each set with 2–3 good reps left.';
+          steps.push({ type: 'timer', title: 'Warm-up', minutes: Math.min(P.warm, 5), detail: 'March in place, arm circles, leg swings, 10 easy squats. Get warm, not tired. ' + MORNING_SPINE });
+          H.order.slice(0, H.counts[stage - 1]).forEach(id => {
+            const e = EX[id], hold = repUnit(e.reps) !== 'reps' || /holds/.test(e.reps || '');
+            steps.push({ type: 'sets', ex: id, sets: id === 'neck' ? 2 : (D.back && stage === 1 ? 2 : P.sets), reps: e.reps, rest: id === 'neck' || hold ? 45 : Math.min(P.rest, 60) });
+          });
+          steps.push({ type: 'flow', title: 'Mobility & balance finisher', moves: HOME_FINISHER, secs: 45, finisher: true });
+          break;
+        }
+        case 'zone2':
+          steps.push({ type: 'timer', title: 'Zone 2: brisk walk or easy indoor cardio', minutes: [15, 30, 45, 60][stage - 1], detail: 'Outside if the weather allows. Indoors: marching, stair step-ups or shadow boxing. You should be able to talk. Podcast time.' });
+          note = stage < 4 ? 'Working up to 60–75 min on the full plan.' : 'Add a loaded backpack when this feels easy.';
+          break;
+        case 'cardio':
+          steps.push({ type: 'timer', title: 'Bodyweight cardio circuit', minutes: [12, 20, 30, 35][stage - 1], detail: 'A minute each, on repeat: stair step-ups, high knees, shadow boxing, skater steps, mountain climbers. About 75–80% effort: hard to talk, but steady.' });
+          note = 'Low-impact moves keep the downstairs neighbors happy.';
+          break;
+        case 'hiit':
+          if (stage === 1) steps.push({ type: 'timer', title: 'Easy cardio circuit', minutes: 15, detail: 'Marching, step-ups, shadow boxing at a talking pace. HIIT unlocks at Stage 2.' });
+          else {
+            const I = { 2: { rounds: 4, work: 20, rest: 40, warm: 5, cool: 3 }, 3: { rounds: 6, work: 30, rest: 30, warm: 5, cool: 4 }, 4: { rounds: 10, work: 30, rest: 10, warm: 5, cool: 5 } }[stage];
+            steps.push(Object.assign({ type: 'intervals', title: 'Intervals: bodyweight', detail: 'Pick one per round: fast squats, mountain climbers, high knees, burpees. Perfect form the whole way.' }, I));
+          }
+          break;
+      }
+    }
   } else if (mode === 'min') {
     label = '5-minute version';
     note = 'Small days still count toward your week.';
@@ -603,7 +687,7 @@ function buildWorkout(k, stage, mode, dayIdx) {
         break;
     }
   }
-  return { k, di, D, stage, mode, label, note, steps, minutes: estMinutes(steps) };
+  return { k, di, D, stage, mode, where, label, note, steps, minutes: estMinutes(steps) };
 }
 function estMinutes(steps) {
   let s = 0;
@@ -627,7 +711,8 @@ function stepSummary(x, stage) {
   return [x.title, x.optional ? 'optional' : '✓'];
 }
 const unitShort = e => (e.unit || 'lb').replace('lb each', 'lb ea').replace('lb per side', 'lb/side');
-function defaultMode(k) { return S.modeOverride[k] || (isTravel(k) ? 'travel' : 'planned'); }
+function defaultMode(k) { const m = S.modeOverride[k]; return m && m !== 'travel' ? m : 'planned'; }
+function defaultWhere(k) { const o = S.whereOverride || {}; return o[k] || (S.modeOverride[k] === 'travel' || isTravel(k) ? 'home' : 'gym'); }
 
 /* Set logging helpers */
 const repNum = s => { const m = String(s || '').match(/\d+/); return m ? +m[0] : 10; };
@@ -714,15 +799,16 @@ function readinessAdvice() {
 }
 
 /* ═══════════════════════ TODAY VIEW ═══════════════════════ */
-let todayMode = null;
+let todayMode = null, todayWhere = null;
 const DOW_LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const WEEK_MILESTONES = [1, 2, 4, 8, 12, 26, 52];
 
 function renderToday() {
   const t = today(), st = stats(t), si = stageInfo(t), hour = new Date().getHours();
   if (!todayMode) todayMode = defaultMode(t);
+  if (!todayWhere) todayWhere = defaultWhere(t);
   const di = dayFor(t), D = DAYS[di];
-  const W = buildWorkout(t, si.stage, todayMode, di);
+  const W = buildWorkout(t, si.stage, todayMode, di, todayWhere);
   const h = S.history[t];
   const adv = readinessAdvice();
   const target = weeklyTarget(), wk = st.week, goalW = S.goalWeeks || 4;
@@ -756,13 +842,13 @@ function renderToday() {
     const need = wk.need - wk.cnt;
     if (adv && adv.level === 'low') banners.push(`<div class="banner ice"><span class="ico">💤</span><div>${adv.lowSleep ? `Only ${adv.c.sleepHrs.toFixed(1)} h of sleep` : `Readiness ${adv.c.readiness}`}. Do the 5-minute version, or take today off if your week is on track.<br><button class="bbtn" onclick="setMode('min')">Switch to 5 minutes</button></div></div>`);
     else if (need > 0 && need >= st.daysLeft) banners.push(`<div class="banner flame"><span class="ico">⏳</span><div>You need ${need} more this week to keep your ${st.weekStreak ? st.weekStreak + '-week ' : ''}streak. ${need === st.daysLeft ? 'Every day left counts.' : ''} Five minutes counts.</div></div>`);
-    if (isTravel(t) && todayMode === 'travel') banners.push(`<div class="banner plain"><span class="ico">✈️</span><div>Travel day: the away-from-gym version is loaded.</div></div>`);
+    if (isTravel(t) && todayWhere === 'home') banners.push(`<div class="banner plain"><span class="ico">✈️</span><div>Travel day: the bodyweight version is loaded. No gym needed.</div></div>`);
   }
   html += banners.slice(0, 2).join('');
 
   if (st.doneToday) {
     const tk = addDays(t, 1), tm = DAYS[dayFor(tk)];
-    const tomorrow = buildWorkout(tk, stageInfo(tk).stage, defaultMode(tk));
+    const tomorrow = buildWorkout(tk, stageInfo(tk).stage, defaultMode(tk), undefined, defaultWhere(tk));
     const ents = (h.log && h.log.entries) || [];
     html += `<div class="card done-card">
       <div class="big">🔥</div>
@@ -778,20 +864,23 @@ function renderToday() {
     html += `<div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <div class="eyebrow">Day ${D.n} of your plan${di !== dowOf(t) ? ' · swapped' : ''}</div>
-        <span class="badge ${todayMode === 'planned' ? 'flame' : ''}">${esc(W.label)}</span>
+        <span class="badge ${todayMode === 'planned' && todayWhere === 'gym' ? 'flame' : ''}">${esc(W.label)}</span>
       </div>
       <h2 style="margin-top:6px">${esc(D.title)}</h2>
       <div class="muted small" style="margin-top:2px">${W.minutes} min${adv && adv.level !== 'low' && adv.c.readiness != null ? ` · Readiness ${adv.c.readiness}` : ''} · <button class="link" style="background:none;border:none;text-decoration:underline;color:var(--ink3);font-size:12.5px;padding:0" onclick="pickWorkout()">Swap workout</button></div>
       <ul class="preview">${W.steps.map(x => { const [a, b] = stepSummary(x, W.stage); return `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`; }).join('')}</ul>
       ${W.note ? `<div class="small muted" style="margin:-4px 0 14px">${esc(W.note)}</div>` : ''}
+      <div class="alt" style="margin:0 0 10px">
+        <button class="${todayWhere === 'gym' ? 'on' : ''}" onclick="setWhere('gym')">🏋️ Gym</button>
+        <button class="${todayWhere === 'home' ? 'on' : ''}" onclick="setWhere('home')">🏠 Home</button>
+      </div>
       <button class="btn primary" onclick="startWorkout()">Start</button>
       <div class="alt">
-        <button class="${todayMode === 'planned' ? 'on' : ''}" onclick="setMode('planned')">Planned</button>
+        <button class="${todayMode === 'planned' ? 'on' : ''}" onclick="setMode('planned')">Full session</button>
         <button class="${todayMode === 'min' ? 'on' : ''}" onclick="setMode('min')">5 minutes</button>
-        <button class="${todayMode === 'travel' ? 'on' : ''}" onclick="setMode('travel')">Away</button>
       </div>
     </div>
-    <div class="small muted" style="text-align:center;margin:-2px 0 12px">After I brush my teeth, I put on gym clothes and go down. 🎧</div>`;
+    <div class="small muted" style="text-align:center;margin:-2px 0 12px">${todayWhere === 'home' ? 'After I brush my teeth, I put on gym clothes and roll out the mat. 🎧' : 'After I brush my teeth, I put on gym clothes and go down. 🎧'}</div>`;
   }
 
   // quests
@@ -817,16 +906,17 @@ function renderToday() {
 
   document.getElementById('v-today').innerHTML = html;
 }
-function setMode(m) { todayMode = m; S.modeOverride = { [today()]: m }; save(); renderToday(); }
+function setMode(m) { if (m === 'travel') { m = 'planned'; setWhere('home', true); } todayMode = m; S.modeOverride = { [today()]: m }; save(); renderToday(); }
+function setWhere(w, quiet) { todayWhere = w; S.whereOverride = { [today()]: w }; save(); if (!quiet) renderToday(); }
 function pickWorkout() {
   const t = today(), si = stageInfo(t);
   sheet(`<h3>Pick a workout</h3><div class="small muted">Any workout counts toward your week.</div>
-    ${[1, 3, 2, 5, 0, 4, 6].map(i => { const w = buildWorkout(t, si.stage, 'planned', i); return `<button class="checkbig" style="margin:8px 0 0" onclick="chooseDay(${i})"><div class="box">${i === dayFor(t) ? '✓' : ''}</div><div><b>${esc(DAYS[i].title)}</b><br><span class="small muted">${w.minutes} min · ${DAYS[i].short === 'Back' ? 'core, pulls, carries' : esc(w.steps.filter(x => x.type === 'sets').slice(0, 3).map(x => EX[x.ex].name).join(', ') || w.steps[0].title)}</span></div></button>`; }).join('')}
+    ${[1, 3, 2, 5, 0, 4, 6].map(i => { const w = buildWorkout(t, si.stage, 'planned', i, todayWhere || defaultWhere(t)); return `<button class="checkbig" style="margin:8px 0 0" onclick="chooseDay(${i})"><div class="box">${i === dayFor(t) ? '✓' : ''}</div><div><b>${esc(DAYS[i].title)}</b><br><span class="small muted">${w.minutes} min · ${DAYS[i].short === 'Back' ? 'core, pulls, carries' : esc(w.steps.filter(x => x.type === 'sets').slice(0, 3).map(x => EX[x.ex].name).join(', ') || w.steps[0].title)}</span></div></button>`; }).join('')}
     <button class="btn ghost" style="margin-top:12px" onclick="closeSheet()">Cancel</button>`);
 }
 function chooseDay(i) {
   const t = today();
-  S.dayOverride = { [t]: i }; if (todayMode !== 'travel') todayMode = 'planned'; S.modeOverride = { [t]: todayMode }; save(); closeSheet();
+  S.dayOverride = { [t]: i }; todayMode = 'planned'; S.modeOverride = { [t]: todayMode }; save(); closeSheet();
   if (S.history[t] && S.history[t].done) startWorkout(); else renderToday();
 }
 
@@ -929,7 +1019,7 @@ function renderLog(t) {
   days.slice(0, logShown).forEach(d => {
     const h = S.history[d], L = h.log || {};
     const title = L.title || (h.day != null ? DAYS[h.day].title : 'Workout');
-    html += `<details ${d === t ? 'open' : ''}><summary>${esc(shortDate(d))} · ${esc(title)}${h.mode === 'min' ? ' (5 min)' : h.mode === 'travel' ? ' (away)' : ''}${h.minutes ? ` · ${h.minutes} min` : ''}</summary>`;
+    html += `<details ${d === t ? 'open' : ''}><summary>${esc(shortDate(d))} · ${esc(title)}${h.mode === 'min' ? ' (5 min)' : ''}${h.where === 'home' || h.mode === 'travel' ? ' (home)' : ''}${h.minutes ? ` · ${h.minutes} min` : ''}</summary>`;
     const ents = L.entries || [];
     if (!ents.length) html += `<p class="muted">No sets logged for this one.</p>`;
     else html += `<p>${ents.map(e => e.sets ? `<b>${esc(e.name)}</b>: ${esc(fmtSets(e.sets, e.ex))}${e.unit && e.sets.some(s => s.w) ? ` <span class="muted">(${esc(e.unit)})</span>` : ''}` : `<b>${esc(e.name)}</b>: ${e.min} min`).join('<br>')}</p>`;
@@ -953,14 +1043,15 @@ function renderLog(t) {
   return html;
 }
 function exportCSV() {
-  const rows = [['date', 'workout', 'mode', 'exercise', 'set', 'weight_lb', 'reps_or_secs', 'unit', 'minutes']];
+  const rows = [['date', 'workout', 'mode', 'exercise', 'set', 'weight_lb', 'reps_or_secs', 'unit', 'minutes', 'location']];
   Object.keys(S.history).filter(d => S.history[d].done).sort().forEach(d => {
     const h = S.history[d], L = h.log || {}, title = L.title || (h.day != null ? DAYS[h.day].title : 'Workout');
     const ents = L.entries || [];
-    if (!ents.length) rows.push([d, title, h.mode || '', '', '', '', '', '', h.minutes || '']);
+    const loc = h.where === 'home' || h.mode === 'travel' ? 'home' : 'gym';
+    if (!ents.length) rows.push([d, title, h.mode || '', '', '', '', '', '', h.minutes || '', loc]);
     ents.forEach(e => {
-      if (e.sets) e.sets.forEach((s, i) => rows.push([d, title, h.mode || '', e.name, i + 1, s.w || '', s.r, e.unit || '', '']));
-      else rows.push([d, title, h.mode || '', e.name, '', '', '', '', e.min]);
+      if (e.sets) e.sets.forEach((s, i) => rows.push([d, title, h.mode || '', e.name, i + 1, s.w || '', s.r, e.unit || '', '', loc]));
+      else rows.push([d, title, h.mode || '', e.name, '', '', '', '', e.min, loc]);
     });
   });
   const csv = rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
@@ -996,7 +1087,7 @@ function renderSettings() {
   <div class="card"><h3>Ski trip</h3>
     <label class="f" for="ski">Trip date</label><input type="date" id="ski" value="${esc(S.settings.skiDate)}" onchange="S.settings.skiDate=this.value;save()">
   </div>
-  <div class="card"><h3>Away from the gym</h3><div class="small muted">These dates load the hotel-room version automatically.</div>
+  <div class="card"><h3>Away from the gym</h3><div class="small muted">These dates load the bodyweight (Home) version automatically.</div>
     ${(S.settings.travel || []).map((r, i) => `<div class="row" style="margin-top:8px"><input type="date" value="${esc(r.from)}" onchange="S.settings.travel[${i}].from=this.value;save()"><input type="date" value="${esc(r.to)}" onchange="S.settings.travel[${i}].to=this.value;save()"><button class="sbtn light" style="flex:0" onclick="S.settings.travel.splice(${i},1);save();renderSettings()">✕</button></div>`).join('')}
     <button class="sbtn light" style="margin-top:10px" onclick="S.settings.travel.push({from:today(),to:today()});save();renderSettings()">+ Add dates</button>
   </div>
@@ -1086,7 +1177,7 @@ function beep(freq = 880, ms = 160) {
 async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
 function startWorkout() {
   const t = today(), si = stageInfo(t);
-  W = buildWorkout(t, si.stage, todayMode || defaultMode(t));
+  W = buildWorkout(t, si.stage, todayMode || defaultMode(t), undefined, todayWhere || defaultWhere(t));
   W.i = 0; W.setsDone = 0; W.timer = null; W.completed = 0; W.checks = {}; W.log = {}; W.timed = {}; W.startedAt = Date.now(); W.curR = null;
   beep(660, 60); keepAwake();
   document.getElementById('ov-workout').classList.add('show');
@@ -1098,7 +1189,7 @@ const WKEY = 'showup_workout';
 function persistW() {
   try {
     if (!W) { localStorage.removeItem(WKEY); return; }
-    localStorage.setItem(WKEY, JSON.stringify({ k: W.k, di: W.di, stage: W.stage, mode: W.mode, i: W.i, setsDone: W.setsDone, timer: W.timer, completed: W.completed, checks: W.checks, log: W.log, timed: W.timed, startedAt: W.startedAt, curR: W.curR, extras: W.extras || [], askedMore: !!W.askedMore, inMore: !!W.inMore, moreAt: W.moreAt, restEndsAt: W.restEndsAt || 0, savedAt: Date.now() }));
+    localStorage.setItem(WKEY, JSON.stringify({ k: W.k, di: W.di, stage: W.stage, mode: W.mode, where: W.where, i: W.i, setsDone: W.setsDone, timer: W.timer, completed: W.completed, checks: W.checks, log: W.log, timed: W.timed, startedAt: W.startedAt, curR: W.curR, extras: W.extras || [], askedMore: !!W.askedMore, inMore: !!W.inMore, moreAt: W.moreAt, restEndsAt: W.restEndsAt || 0, savedAt: Date.now() }));
   } catch (e) {}
 }
 function resumeWorkout() {
@@ -1106,10 +1197,10 @@ function resumeWorkout() {
   if (!o) return false;
   const t = today();
   if (o.k !== t || Date.now() - o.savedAt > 4 * 3600e3) { localStorage.removeItem(WKEY); return false; }
-  W = buildWorkout(t, o.stage, o.mode, o.di);
+  W = buildWorkout(t, o.stage, o.mode, o.di, o.where);
   (o.extras || []).forEach(x => W.steps.splice(x.at, 0, ...x.steps));
   Object.assign(W, { extras: o.extras || [], askedMore: !!o.askedMore, inMore: !!o.inMore, moreAt: o.moreAt, i: Math.min(o.i, W.steps.length - 1), setsDone: o.setsDone || 0, timer: o.timer, completed: o.completed || 0, checks: o.checks || {}, log: o.log || {}, timed: o.timed || {}, startedAt: o.startedAt || Date.now(), curR: o.curR, restEndsAt: 0 });
-  todayMode = o.mode;
+  todayMode = W.mode; todayWhere = W.where;
   document.getElementById('ov-workout').classList.add('show');
   keepAwake();
   renderStep();
@@ -1192,24 +1283,28 @@ function renderStep() {
 }
 /* "Feeling up for more?" — extra work after the prescribed session */
 const EXTRA_POOL = ['sideplank', 'farmer', 'deadhang', 'captain', 'facepull', 'backext', 'birddog', 'stepup', 'pullup'];
+const HOME_EXTRA_POOL = ['sideplank', 'birddog', 'deadbug', 'proneytw', 'slbridge', 'plank', 'pushup', 'wallsit'];
+const atHome = () => W && W.where === 'home';
+const okHere = id => !atHome() || HOME_OK.has(id);
+const coreFinisher = () => (atHome() ? ['sideplank', 'birddog', 'deadbug'] : ['sideplank', 'birddog', 'farmer']).filter(id => !W.steps.some(x => x.ex === id));
 function extraExercises(n) {
   const used = new Set(W.steps.filter(x => x.type === 'sets').map(x => x.ex));
-  const fromDay = W.D.kind === 'strength' ? W.D.order : [];
-  return fromDay.concat(EXTRA_POOL).filter((id, i, a) => a.indexOf(id) === i && !used.has(id) && (W.mode !== 'travel' || EX[id].bw)).slice(0, n);
+  const fromDay = W.D.kind === 'strength' ? (atHome() ? HOME[W.di].order : W.D.order) : [];
+  return fromDay.concat(atHome() ? HOME_EXTRA_POOL : EXTRA_POOL).filter((id, i, a) => a.indexOf(id) === i && !used.has(id) && okHere(id)).slice(0, n);
 }
 function setsStep(id, extra) {
   const P = strengthRx(W.stage), e = EX[id], hold = e.bw && (repUnit(e.reps) !== 'reps' || /holds/.test(e.reps || ''));
-  return { type: 'sets', ex: id, sets: id === 'neck' ? 2 : Math.max(2, P.sets), reps: e.reps || P.reps, rest: id === 'neck' || hold ? 45 : P.rest, extra: true };
+  return { type: 'sets', ex: id, sets: id === 'neck' ? 2 : Math.max(2, P.sets), reps: e.reps || P.reps, rest: id === 'neck' || hold ? 45 : (atHome() ? Math.min(P.rest, 60) : P.rest), extra: true };
 }
 function moreOptions() {
   const opts = [];
   const next2 = extraExercises(2);
-  if ((W.D.kind === 'strength' || W.mode === 'travel') && next2.length) opts.push({ key: 'next', label: `+${next2.length} more from today's plan`, sub: next2.map(id => EX[id].name).join(' · '), mins: estMinutes(next2.map(id => setsStep(id))) });
-  const core = ['sideplank', 'birddog', 'farmer'].filter(id => !W.steps.some(x => x.ex === id) && (W.mode !== 'travel' || EX[id].bw));
+  if (W.D.kind === 'strength' && next2.length) opts.push({ key: 'next', label: `+${next2.length} more from today's plan`, sub: next2.map(id => EX[id].name).join(' · '), mins: estMinutes(next2.map(id => setsStep(id))) });
+  const core = coreFinisher();
   if (core.length) opts.push({ key: 'core', label: '+ Back & core finisher', sub: core.map(id => EX[id].name).join(' · '), mins: estMinutes(core.map(id => setsStep(id))) });
-  if (W.D.kind !== 'strength') { const k = W.D.kind === 'zone2' ? 'Zone 2' : 'easy cardio'; opts.push({ key: 'cardio', label: `+10 min ${k}`, sub: W.D.kind === 'zone2' ? 'Same pace, keep the podcast going' : 'Rower, bike or treadmill at a talking pace', mins: 10 }); }
-  else opts.push({ key: 'z2', label: '+10 min Zone 2', sub: 'Incline walk or bike at a talking pace', mins: 10 });
-  if (W.mode !== 'planned') opts.unshift({ key: 'full', label: 'Do the rest of the planned session', sub: 'Everything you skipped from today\'s full plan', mins: Math.max(1, buildWorkout(W.k, W.stage, 'planned', W.di).minutes - W.minutes) });
+  if (W.D.kind !== 'strength') { const k = W.D.kind === 'zone2' ? 'Zone 2' : 'easy cardio'; opts.push({ key: 'cardio', label: `+10 min ${k}`, sub: W.D.kind === 'zone2' ? 'Same pace, keep the podcast going' : atHome() ? 'Marching, step-ups or a brisk walk at a talking pace' : 'Rower, bike or treadmill at a talking pace', mins: 10 }); }
+  else opts.push({ key: 'z2', label: '+10 min Zone 2', sub: atHome() ? 'Brisk walk or marching at a talking pace' : 'Incline walk or bike at a talking pace', mins: 10 });
+  if (W.mode !== 'planned') opts.unshift({ key: 'full', label: 'Do the rest of the planned session', sub: 'Everything you skipped from today\'s full plan', mins: Math.max(1, buildWorkout(W.k, W.stage, 'planned', W.di, W.where).minutes - W.minutes) });
   return opts;
 }
 function renderMore() {
@@ -1228,10 +1323,10 @@ function renderMore() {
 function addMore(key) {
   let add = [];
   if (key === 'next') add = extraExercises(2).map(id => setsStep(id));
-  else if (key === 'core') add = ['sideplank', 'birddog', 'farmer'].filter(id => !W.steps.some(x => x.ex === id) && (W.mode !== 'travel' || EX[id].bw)).map(id => setsStep(id));
-  else if (key === 'cardio' || key === 'z2') add = [{ type: 'timer', title: key === 'z2' ? 'Bonus Zone 2' : 'Bonus cardio', minutes: 10, detail: 'Talking pace. Incline walk, bike or rower.', extra: true }];
+  else if (key === 'core') add = coreFinisher().map(id => setsStep(id));
+  else if (key === 'cardio' || key === 'z2') add = [{ type: 'timer', title: key === 'z2' ? 'Bonus Zone 2' : 'Bonus cardio', minutes: 10, detail: atHome() ? 'Talking pace. Brisk walk, marching or stair step-ups.' : 'Talking pace. Incline walk, bike or rower.', extra: true }];
   else if (key === 'full') {
-    const full = buildWorkout(W.k, W.stage, 'planned', W.di).steps.filter(x => !x.finisher && x.title !== 'Warm-up');
+    const full = buildWorkout(W.k, W.stage, 'planned', W.di, W.where).steps.filter(x => !x.finisher && x.title !== 'Warm-up');
     add = full.filter(x => !(x.type === 'sets' && W.steps.some(y => y.ex === x.ex && y.type === 'sets'))).map(x => Object.assign({}, x, { extra: true }));
   }
   if (!add.length) { noMore(); return; }
@@ -1391,7 +1486,7 @@ function finishWorkout(kind) {
     prev.log.entries = (prev.log.entries || []).concat(entries);
     prev.quests = Object.assign(prev.quests || {}, { early: prev.quests.early || early, full: prev.quests.full || full, logged: prev.quests.logged || logged });
   } else {
-    S.history[t] = { done: true, mode, day: W ? W.di : dayFor(t), stage: W ? W.stage : stageInfo(t).stage, at: new Date().toISOString(), minutes, xp, comeback, chest, freezeDrop,
+    S.history[t] = { done: true, mode, where: W ? W.where : 'gym', day: W ? W.di : dayFor(t), stage: W ? W.stage : stageInfo(t).stage, at: new Date().toISOString(), minutes, xp, comeback, chest, freezeDrop,
                      log: { title, entries }, quests: { early, full, logged, feel: false } };
   }
   save();
@@ -1474,7 +1569,7 @@ function afterChest() {
 function milestoneLine(m) {
   return ({ 1: 'First week on target. The hardest part is behind you.', 2: 'Two weeks in a row. It\'s starting to stick.', 4: 'A full month of showing up.', 8: 'Two months. Habits are forming right about now.', 12: 'Three months. This is who you are now.', 26: 'Half a year.', 52: 'A full year. Legendary.' })[m] || '';
 }
-function closeFinish() { document.getElementById('ov-finish').classList.remove('show'); todayMode = null; render(); }
+function closeFinish() { document.getElementById('ov-finish').classList.remove('show'); todayMode = null; todayWhere = null; render(); }
 function logYesterday() {
   const y = addDays(today(), -1);
   S.history[y] = { done: true, mode: 'logged', stage: stageInfo(y).stage, at: new Date().toISOString(), xp: 10, quests: {} };
@@ -1568,7 +1663,7 @@ let lastDay = today();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') { if (syncTimer) pushSync(); return; }
   if (syncOn() && (!syncReady || Date.now() - (syncStatus().pulledAt || 0) > 10 * 60e3)) pullSync(false);
-  if (today() !== lastDay) { lastDay = today(); todayMode = null; }
+  if (today() !== lastDay) { lastDay = today(); todayMode = null; todayWhere = null; }
   if (!W) render();
   ouraRefresh(false);
 });
@@ -1578,6 +1673,7 @@ handleOuraRedirect();
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 if (syncOn()) pullSync(false);
 if (S.modeOverride && !S.modeOverride[today()]) { S.modeOverride = {}; save(); }
+if (S.whereOverride && !S.whereOverride[today()]) { S.whereOverride = {}; save(); }
 if (S.dayOverride && Object.keys(S.dayOverride).length && S.dayOverride[today()] == null) { S.dayOverride = {}; save(); }
 render();
 if (!S.startDate) onboard();
