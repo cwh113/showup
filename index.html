@@ -476,56 +476,33 @@ const EX = {
   revlunge:   { name: 'Reverse lunge', bw: true, reps: '10 each leg', gear: 'Floor', how: ['Step one foot back.', 'Lower until your back knee nearly touches the floor.', 'Drive through the front heel to stand.'] },
   bridge:     { name: 'Glute bridge', bw: true, reps: '15', gear: 'Floor', how: ['On your back, knees bent, feet flat.', 'Drive your hips up and squeeze your glutes for 1 second.', 'Lower slowly.'] },
   plank:      { name: 'Plank', bw: true, reps: '30 s', gear: 'Floor', how: ['Forearms under your shoulders.', 'Body straight, ribs down, glutes squeezed.', 'Breathe and hold.'] },
-  splitsq:    { name: 'Bulgarian split squat', bw: true, reps: '8 each leg', gear: 'Couch or chair',
-                how: ['Stand two big steps in front of a couch, top of your back foot on the cushion.', 'Lower straight down until your front thigh is about parallel.', 'Drive up through the front heel. All reps, then switch legs.'],
-                back: 'Stay tall. Your best stand-in for the leg press at home.' },
-  slrdl:      { name: 'Single-leg Romanian deadlift', bw: true, reps: '8 each leg', gear: 'Floor (wall for balance)',
-                how: ['Stand on one leg, knee soft. Fingertips on a wall if you need it.', 'Hinge at the hips and let the free leg float back until your body is near level.', 'Squeeze the standing glute to come up. Hips stay square to the floor.'],
-                back: 'It\'s a hip hinge: back long and flat the whole time.' },
-  slidecurl:  { name: 'Towel hamstring slide', bw: true, reps: '8', gear: 'Towel on a hard floor',
-                how: ['On your back, heels on a towel (or in socks) on a hard floor.', 'Lift your hips into a bridge.', 'Slide your heels out slowly, then pull them back in. Keep the hips up.'],
-                back: 'Stands in for the TRX curl. Too hard? Let your hips touch down between reps.' },
-  slbridge:   { name: 'Single-leg glute bridge', bw: true, reps: '10 each leg', gear: 'Floor',
-                how: ['On your back, one foot flat, the other leg straight in the air.', 'Drive through the planted heel and lift your hips. Pause 1 second.', 'Lower slowly. All reps, then switch.'],
-                back: 'Hips stay level. Glutes take load off the low back.' },
-  slcalf:     { name: 'Single-leg calf raise', bw: true, reps: '12 each leg', gear: 'Stair or step',
-                how: ['Ball of one foot on a stair edge, hand on the rail or wall.', 'Drop your heel for a full stretch.', 'Rise as high as you can and pause 1 second.'] },
+  situp:      { name: 'Sit-ups', bw: true, reps: '12', gear: 'Floor',
+                how: ['On your back, knees bent, feet flat (tuck them under the couch if you like).', 'Hands across your chest. Curl up until you\'re sitting tall.', 'Lower back down slowly.'],
+                back: 'Later in the morning is best: skip them in the first hour after waking and do a plank instead.' },
+  superman:   { name: 'Superman', bw: true, reps: '10 (2-sec holds)', gear: 'Floor',
+                how: ['Lie face down, arms reached out in front.', 'Lift your arms, chest and legs a few inches off the floor. Hold 2 seconds.', 'Lower and repeat.'],
+                back: 'Small lift, no cranking your neck up. Works your whole back side.' },
+  widepush:   { name: 'Wide push-ups', bw: true, reps: '10', gear: 'Floor',
+                how: ['Hands a bit wider than your shoulders.', 'Body straight, lower your chest to the floor.', 'Press up. Knees down is fine.'] },
+  calfbw:     { name: 'Calf raises', bw: true, reps: '20', gear: 'Floor or a stair',
+                how: ['Stand tall, hand on a wall for balance (on a stair edge for more stretch).', 'Rise up on your toes as high as you can, pause 1 second.', 'Lower slowly.'] },
   wallsit:    { name: 'Wall sit', bw: true, reps: '30–45 s', gear: 'Wall',
                 how: ['Back flat on a wall, slide down until your knees are at about 90°.', 'Knees over ankles, weight in your heels.', 'Breathe and hold.'] },
-  deadbug:    { name: 'Dead bug', bw: true, reps: '6 each side', gear: 'Floor',
-                how: ['On your back, arms up, knees bent at 90° over your hips.', 'Press your low back gently into the floor.', 'Slowly lower the opposite arm and leg toward the floor, return, switch.'],
-                back: 'If your low back lifts off the floor, shorten the reach.' },
-  proneytw:   { name: 'Prone Y-T-W raise', bw: true, reps: '6 each letter', gear: 'Floor',
-                how: ['Lie face down, forehead on a towel, thumbs up.', 'Lift your arms into a Y, then a T, then a W, squeezing your shoulder blades.', 'Hold each 2 seconds. Small lifts are fine.'],
-                back: 'Upper-back and posture work: the home version of face pulls.' },
-  tablerow:   { name: 'Table row', bw: true, reps: '8', gear: 'Sturdy table',
-                how: ['Lie under a sturdy table, chest under the edge, and grip the edge.', 'Body straight (or knees bent to make it easier), pull your chest to the table.', 'Lower slowly. No solid table? Do door-frame rows or extra Y-T-W raises.'],
-                back: 'Test the table with your weight first. Your home stand-in for rows and pulldowns.' },
-  pikepush:   { name: 'Pike push-up', bw: true, reps: '6–8', gear: 'Floor',
-                how: ['From a push-up, walk your feet in so your hips go up into an upside-down V.', 'Bend your elbows and lower the top of your head toward the floor.', 'Press back up. Your home shoulder press.'] },
-  declinepush:{ name: 'Feet-up push-up', bw: true, reps: '8', gear: 'Couch or chair',
-                how: ['Feet on the couch, hands on the floor under your shoulders.', 'Body straight, lower your chest to the floor.', 'Press up. Hits the upper chest like the incline press.'],
-                back: 'Glutes tight so your low back doesn\'t sag.' },
   diamond:    { name: 'Close-grip push-up', bw: true, reps: '8', gear: 'Floor',
                 how: ['Hands just inside shoulder-width, elbows tucked along your ribs.', 'Lower your chest to your hands.', 'Press up. Triceps do most of the work. Knees down is fine.'] },
   chairdip:   { name: 'Chair dip', bw: true, reps: '10', gear: 'Sturdy chair or couch',
                 how: ['Hands on the chair edge behind you, knees bent, feet flat.', 'Lower until your upper arms are about level with the floor, no deeper.', 'Press back up.'],
                 back: 'Stop at 90° to keep your shoulders happy.' },
-  towelcurl:  { name: 'Towel curl', bw: true, reps: '8 (3-sec reps)', gear: 'Towel',
-                how: ['Stand on the middle of a towel, one end in each hand.', 'Curl up while your foot pushes down against you: make it hard.', 'Take 3 seconds up and 3 down, fighting the whole way.'] },
-  revcrunch:  { name: 'Reverse crunch', bw: true, reps: '10', gear: 'Floor',
-                how: ['On your back, knees bent at 90° over your hips, hands by your sides.', 'Curl your pelvis up off the floor a few inches.', 'Lower slowly without swinging. The home captain\'s chair.'],
-                back: 'Small, controlled range. No neck pulling.' }
 };
 /* Home version of each strength day: same muscles, bodyweight only. Order = priority, counts by stage. */
 const HOME = {
-  1: { order: ['bwsquat', 'slrdl', 'splitsq', 'slidecurl', 'revlunge', 'slbridge', 'slcalf', 'wallsit'], counts: [2, 5, 7, 8] },
-  2: { order: ['birddog', 'curlup', 'sideplank', 'deadbug', 'proneytw', 'tablerow', 'slbridge', 'plank'], counts: [4, 6, 8, 8] },
-  3: { order: ['pushup', 'tablerow', 'pikepush', 'proneytw', 'declinepush', 'neck'], counts: [2, 4, 5, 6] },
-  5: { order: ['diamond', 'towelcurl', 'revcrunch', 'chairdip', 'slcalf', 'tib', 'neck'], counts: [2, 4, 6, 7] }
+  1: { order: ['bwsquat', 'revlunge', 'bridge', 'calfbw', 'wallsit'], counts: [2, 4, 5, 5] },
+  2: { order: ['plank', 'sideplank', 'birddog', 'superman', 'bridge'], counts: [4, 5, 5, 5] },
+  3: { order: ['pushup', 'superman', 'widepush', 'plank', 'neck'], counts: [2, 4, 5, 5] },
+  5: { order: ['chairdip', 'situp', 'diamond', 'calfbw', 'neck'], counts: [2, 4, 5, 5] }
 };
 const HOME_OK = new Set([].concat(...Object.values(HOME).map(h => h.order), ['bridge', 'plank', 'pushup', 'revlunge']));
-const HOME_FINISHER = ['Cat-cow', 'Single-leg balance — left', 'Single-leg balance — right', 'Half-kneeling hip flexor stretch', 'Thoracic open book'];
+const HOME_FINISHER = ['Cat-cow', 'Hamstring stretch', 'Quad stretch — left', 'Quad stretch — right', 'Child\'s pose'];
 const FLOW = ['Cat-cow', 'World\'s greatest stretch — left', 'World\'s greatest stretch — right', '90/90 hip switches', 'Couch stretch — left', 'Couch stretch — right', 'Thoracic open book', 'Deep squat hold', 'Child\'s pose', 'Dead bug'];
 const FINISHER = ['Cat-cow', 'BOSU balance — left leg', 'BOSU balance — right leg', 'Half-kneeling hip flexor stretch', 'Thoracic open book'];
 const MORNING_SPINE = 'Back tip: for the first hour after waking, skip toe-touches and sit-ups. The core moves here are spine-friendly.';
@@ -620,13 +597,13 @@ function buildWorkout(k, stage, mode, dayIdx, where) {
       label = '5-minute version · home';
       note = 'Small days still count toward your week.';
       if (D.kind === 'strength') H.order.slice(0, 2).forEach(id => steps.push({ type: 'sets', ex: id, sets: 1, reps: EX[id].reps, rest: 30 }));
-      else steps.push({ type: 'timer', title: 'Easy cardio', minutes: 5, detail: 'March in place, stair step-ups or a brisk walk. Five minutes counts.' });
+      else steps.push({ type: 'timer', title: 'Easy cardio', minutes: 5, detail: 'March in place, jumping jacks or a brisk walk. Five minutes counts.' });
     } else {
       label = `Home · Stage ${stage} · ${STAGES[stage - 1].name}`;
       switch (D.kind) {
         case 'strength': {
-          const P = strengthRx(stage); note = D.back ? MORNING_SPINE : 'Bodyweight: go slow on the way down and stop each set with 2–3 good reps left.';
-          steps.push({ type: 'timer', title: 'Warm-up', minutes: Math.min(P.warm, 5), detail: 'March in place, arm circles, leg swings, 10 easy squats. Get warm, not tired. ' + MORNING_SPINE });
+          const P = strengthRx(stage); note = D.back ? MORNING_SPINE : 'Simple moves, good form. Stop each set with 2–3 good reps left.';
+          steps.push({ type: 'timer', title: 'Warm-up', minutes: Math.min(P.warm, 5), detail: 'Jumping jacks or marching in place, arm circles, 10 easy squats. Get warm, not tired. ' + MORNING_SPINE });
           H.order.slice(0, H.counts[stage - 1]).forEach(id => {
             const e = EX[id], hold = repUnit(e.reps) !== 'reps' || /holds/.test(e.reps || '');
             steps.push({ type: 'sets', ex: id, sets: id === 'neck' ? 2 : (D.back && stage === 1 ? 2 : P.sets), reps: e.reps, rest: id === 'neck' || hold ? 45 : Math.min(P.rest, 60) });
@@ -635,18 +612,18 @@ function buildWorkout(k, stage, mode, dayIdx, where) {
           break;
         }
         case 'zone2':
-          steps.push({ type: 'timer', title: 'Zone 2: brisk walk or easy indoor cardio', minutes: [15, 30, 45, 60][stage - 1], detail: 'Outside if the weather allows. Indoors: marching, stair step-ups or shadow boxing. You should be able to talk. Podcast time.' });
+          steps.push({ type: 'timer', title: 'Zone 2: brisk walk or easy indoor cardio', minutes: [15, 30, 45, 60][stage - 1], detail: 'Outside if the weather allows. Indoors: marching in place or easy jumping jacks. You should be able to talk. Podcast time.' });
           note = stage < 4 ? 'Working up to 60–75 min on the full plan.' : 'Add a loaded backpack when this feels easy.';
           break;
         case 'cardio':
-          steps.push({ type: 'timer', title: 'Bodyweight cardio circuit', minutes: [12, 20, 30, 35][stage - 1], detail: 'A minute each, on repeat: stair step-ups, high knees, shadow boxing, skater steps, mountain climbers. About 75–80% effort: hard to talk, but steady.' });
-          note = 'Low-impact moves keep the downstairs neighbors happy.';
+          steps.push({ type: 'timer', title: 'Bodyweight cardio circuit', minutes: [12, 20, 30, 35][stage - 1], detail: 'A minute each, on repeat: jumping jacks, high knees, mountain climbers, squats, march in place. About 75–80% effort: hard to talk, but steady.' });
+          note = 'Early morning? Swap jumping for marching so the neighbors stay happy.';
           break;
         case 'hiit':
-          if (stage === 1) steps.push({ type: 'timer', title: 'Easy cardio circuit', minutes: 15, detail: 'Marching, step-ups, shadow boxing at a talking pace. HIIT unlocks at Stage 2.' });
+          if (stage === 1) steps.push({ type: 'timer', title: 'Easy cardio circuit', minutes: 15, detail: 'Marching, jumping jacks or a brisk walk at a talking pace. HIIT unlocks at Stage 2.' });
           else {
             const I = { 2: { rounds: 4, work: 20, rest: 40, warm: 5, cool: 3 }, 3: { rounds: 6, work: 30, rest: 30, warm: 5, cool: 4 }, 4: { rounds: 10, work: 30, rest: 10, warm: 5, cool: 5 } }[stage];
-            steps.push(Object.assign({ type: 'intervals', title: 'Intervals: bodyweight', detail: 'Pick one per round: fast squats, mountain climbers, high knees, burpees. Perfect form the whole way.' }, I));
+            steps.push(Object.assign({ type: 'intervals', title: 'Intervals: bodyweight', detail: 'Pick one per round: jumping jacks, high knees, mountain climbers, burpees. Perfect form the whole way.' }, I));
           }
           break;
       }
@@ -1283,10 +1260,10 @@ function renderStep() {
 }
 /* "Feeling up for more?" — extra work after the prescribed session */
 const EXTRA_POOL = ['sideplank', 'farmer', 'deadhang', 'captain', 'facepull', 'backext', 'birddog', 'stepup', 'pullup'];
-const HOME_EXTRA_POOL = ['sideplank', 'birddog', 'deadbug', 'proneytw', 'slbridge', 'plank', 'pushup', 'wallsit'];
+const HOME_EXTRA_POOL = ['situp', 'pushup', 'plank', 'sideplank', 'bwsquat', 'wallsit', 'chairdip'];
 const atHome = () => W && W.where === 'home';
 const okHere = id => !atHome() || HOME_OK.has(id);
-const coreFinisher = () => (atHome() ? ['sideplank', 'birddog', 'deadbug'] : ['sideplank', 'birddog', 'farmer']).filter(id => !W.steps.some(x => x.ex === id));
+const coreFinisher = () => (atHome() ? ['plank', 'sideplank', 'situp'] : ['sideplank', 'birddog', 'farmer']).filter(id => !W.steps.some(x => x.ex === id));
 function extraExercises(n) {
   const used = new Set(W.steps.filter(x => x.type === 'sets').map(x => x.ex));
   const fromDay = W.D.kind === 'strength' ? (atHome() ? HOME[W.di].order : W.D.order) : [];
@@ -1302,7 +1279,7 @@ function moreOptions() {
   if (W.D.kind === 'strength' && next2.length) opts.push({ key: 'next', label: `+${next2.length} more from today's plan`, sub: next2.map(id => EX[id].name).join(' · '), mins: estMinutes(next2.map(id => setsStep(id))) });
   const core = coreFinisher();
   if (core.length) opts.push({ key: 'core', label: '+ Back & core finisher', sub: core.map(id => EX[id].name).join(' · '), mins: estMinutes(core.map(id => setsStep(id))) });
-  if (W.D.kind !== 'strength') { const k = W.D.kind === 'zone2' ? 'Zone 2' : 'easy cardio'; opts.push({ key: 'cardio', label: `+10 min ${k}`, sub: W.D.kind === 'zone2' ? 'Same pace, keep the podcast going' : atHome() ? 'Marching, step-ups or a brisk walk at a talking pace' : 'Rower, bike or treadmill at a talking pace', mins: 10 }); }
+  if (W.D.kind !== 'strength') { const k = W.D.kind === 'zone2' ? 'Zone 2' : 'easy cardio'; opts.push({ key: 'cardio', label: `+10 min ${k}`, sub: W.D.kind === 'zone2' ? 'Same pace, keep the podcast going' : atHome() ? 'Marching, jumping jacks or a brisk walk at a talking pace' : 'Rower, bike or treadmill at a talking pace', mins: 10 }); }
   else opts.push({ key: 'z2', label: '+10 min Zone 2', sub: atHome() ? 'Brisk walk or marching at a talking pace' : 'Incline walk or bike at a talking pace', mins: 10 });
   if (W.mode !== 'planned') opts.unshift({ key: 'full', label: 'Do the rest of the planned session', sub: 'Everything you skipped from today\'s full plan', mins: Math.max(1, buildWorkout(W.k, W.stage, 'planned', W.di, W.where).minutes - W.minutes) });
   return opts;
@@ -1324,7 +1301,7 @@ function addMore(key) {
   let add = [];
   if (key === 'next') add = extraExercises(2).map(id => setsStep(id));
   else if (key === 'core') add = coreFinisher().map(id => setsStep(id));
-  else if (key === 'cardio' || key === 'z2') add = [{ type: 'timer', title: key === 'z2' ? 'Bonus Zone 2' : 'Bonus cardio', minutes: 10, detail: atHome() ? 'Talking pace. Brisk walk, marching or stair step-ups.' : 'Talking pace. Incline walk, bike or rower.', extra: true }];
+  else if (key === 'cardio' || key === 'z2') add = [{ type: 'timer', title: key === 'z2' ? 'Bonus Zone 2' : 'Bonus cardio', minutes: 10, detail: atHome() ? 'Talking pace. Brisk walk, marching or easy jumping jacks.' : 'Talking pace. Incline walk, bike or rower.', extra: true }];
   else if (key === 'full') {
     const full = buildWorkout(W.k, W.stage, 'planned', W.di, W.where).steps.filter(x => !x.finisher && x.title !== 'Warm-up');
     add = full.filter(x => !(x.type === 'sets' && W.steps.some(y => y.ex === x.ex && y.type === 'sets'))).map(x => Object.assign({}, x, { extra: true }));
