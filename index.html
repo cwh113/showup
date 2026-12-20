@@ -529,9 +529,30 @@ const WAKEUP = { type: 'flow', title: 'Warm-up: morning wake-up', warmup: true,
   moves: ['Easy hops: small bounces, soft knees', 'Deep squat + twist: sit low, rotate side to side', 'Knee raises + thigh taps: 30 reps', 'Standing arm swings + torso twists'],
   secsList: [120, 60, 45, 30] };
 const flowSecs = x => x.secsList ? x.secsList.reduce((a, b) => a + b, 0) : x.moves.length * x.secs;
-const HOME_FINISHER = ['Cat-cow', 'Hamstring stretch', 'Quad stretch — left', 'Quad stretch — right', 'Child\'s pose'];
-const FLOW = ['Cat-cow', 'World\'s greatest stretch — left', 'World\'s greatest stretch — right', '90/90 hip switches', 'Couch stretch — left', 'Couch stretch — right', 'Thoracic open book', 'Deep squat hold', 'Child\'s pose', 'Dead bug'];
-const FINISHER = ['Cat-cow', 'BOSU balance — left leg', 'BOSU balance — right leg', 'Half-kneeling hip flexor stretch', 'Thoracic open book'];
+const HOME_FINISHER = ['Cat-cow', 'Hamstring stretch — left', 'Hamstring stretch — right', 'Quad stretch — left', 'Quad stretch — right', 'Child\'s pose'];
+const FLOW = ['Cat-cow', 'World\'s greatest stretch — left', 'World\'s greatest stretch — right', '90/90 hip switches', 'Couch stretch — left', 'Couch stretch — right', 'Thoracic open book — left', 'Thoracic open book — right', 'Deep squat hold', 'Child\'s pose', 'Dead bug'];
+/* How-to for every timed move (warm-up, finishers, mobility). Keyed by the name before " — left/right" or ":". */
+const MOVE_HOW = {
+  'Cat-cow': ['On hands and knees, hands under shoulders, knees under hips.', 'Breathe in: let your belly drop and look up (cow).', 'Breathe out: round your back up and tuck your chin (cat). Slow and smooth.'],
+  'Hamstring stretch': ['Lie on your back, loop a towel around one foot.', 'Straighten that leg up toward the ceiling until you feel a stretch behind the thigh.', 'Keep the other leg flat and your low back on the floor. Breathe, no bouncing.'],
+  'Quad stretch': ['Stand tall, hand on a wall for balance.', 'Bend one knee and hold that ankle behind you.', 'Knees together, squeeze your glute and push the hip forward a little.'],
+  'Child\'s pose': ['Kneel, big toes together, knees wide.', 'Sit your hips back toward your heels.', 'Reach your arms forward, forehead down, and breathe into your back.'],
+  'BOSU balance': ['Step one foot onto the middle of the BOSU dome, hand near a wall if you need it.', 'Lift the other foot and balance with a soft knee.', 'Eyes forward, hips level. Touch down and reset whenever you need to.'],
+  'Hip flexor stretch': ['Half-kneel: one knee down (on a pad), other foot forward.', 'Tuck your tailbone and squeeze the back-leg glute.', 'Shift forward a few inches until the front of the back hip stretches. Stay tall.'],
+  'Thoracic open book': ['Lie on your side, knees bent to 90°, arms straight out in front together.', 'Open the top arm across your body like a book, following it with your eyes.', 'Let your upper back rotate; keep the knees stacked. Close and repeat slowly.'],
+  'World\'s greatest stretch': ['Step into a long lunge, back knee off the floor or down.', 'Put the same-side hand down inside the front foot and drop the elbow toward it.', 'Rotate and reach that hand to the ceiling. Alternate elbow drop and reach.'],
+  '90/90 hip switches': ['Sit with both knees bent at 90°, feet wide, one leg in front and one to the side.', 'Sit tall (hands behind you if needed).', 'Rotate both knees over to the other side, then back. Slow, controlled.'],
+  'Couch stretch': ['Kneel with your back to a couch or wall, back shin up against it.', 'Step the other foot forward into a lunge.', 'Squeeze the back glute and slowly sit tall. Ease off if it pinches the knee.'],
+  'Deep squat hold': ['Feet a bit wider than shoulders, toes slightly out.', 'Sit all the way down, heels on the floor (hold something if you need to).', 'Push your knees out with your elbows and keep your chest tall.'],
+  'Dead bug': ['On your back, arms up, knees bent at 90° over your hips.', 'Press your low back gently into the floor.', 'Slowly lower the opposite arm and leg, return, and switch sides.'],
+  'Easy hops': ['Stand tall, arms loose.', 'Bounce lightly on the balls of your feet, heels barely off the floor.', 'Small, relaxed hops. Breathe. Swap for marching if it\'s early or the neighbors are asleep.'],
+  'Deep squat + twist': ['Sit down into a deep squat, heels down, elbows inside the knees.', 'Reach one arm up to the ceiling and rotate your chest toward it.', 'Bring it down and switch sides. Keep it gentle.'],
+  'Knee raises + thigh taps': ['Stand tall.', 'Lift one knee to hip height and tap it with both hands.', 'Alternate legs at a steady march. 30 total.'],
+  'Standing arm swings + torso twists': ['Stand tall, feet hip-width, knees soft.', 'Swing your arms loosely across your body and out wide.', 'Then rotate side to side and let the arms wrap around you. No bending forward.']
+};
+const moveKey = m => String(m).split(' — ')[0].split(':')[0].trim();
+const sideOf = reps => { const m = String(reps || '').match(/each (side|leg|arm)/); return m ? m[1] : null; };
+const FINISHER = ['Cat-cow', 'BOSU balance — left leg', 'BOSU balance — right leg', 'Hip flexor stretch — left', 'Hip flexor stretch — right', 'Thoracic open book — left', 'Thoracic open book — right'];
 const MORNING_SPINE = 'Back tip: for the first hour after waking, skip toe-touches and sit-ups. The core moves here are spine-friendly.';
 
 const STAGES = [
@@ -635,7 +656,7 @@ function buildWorkout(k, stage, mode, dayIdx, where) {
             const e = EX[id], hold = repUnit(e.reps) !== 'reps' || /holds/.test(e.reps || '');
             steps.push({ type: 'sets', ex: id, sets: id === 'neck' ? 2 : (D.back && stage === 1 ? 2 : P.sets), reps: e.reps, rest: id === 'neck' || hold ? 45 : Math.min(P.rest, 60) });
           });
-          steps.push({ type: 'flow', title: 'Mobility & balance finisher', moves: HOME_FINISHER, secs: 45, finisher: true });
+          steps.push({ type: 'flow', title: 'Mobility finisher', moves: HOME_FINISHER, secs: 40, finisher: true });
           break;
         }
         case 'zone2':
@@ -659,7 +680,7 @@ function buildWorkout(k, stage, mode, dayIdx, where) {
     label = '5-minute version';
     note = 'Small days still count toward your week.';
     if (D.kind === 'strength') D.order.slice(0, 2).forEach(id => steps.push({ type: 'sets', ex: id, sets: 1, reps: EX[id].reps || '12', rest: 45 }));
-    else if (D.kind === 'recovery') steps.push({ type: 'flow', title: 'Mobility', moves: FLOW.slice(0, 5), secs: 60 });
+    else if (D.kind === 'recovery') steps.push({ type: 'flow', title: 'Mobility', moves: FLOW.slice(0, 6), secs: 60 });
     else steps.push({ type: 'timer', title: 'Easy cardio', minutes: 5, detail: 'Any machine, easy pace. Five minutes counts.' });
   } else {
     switch (D.kind) {
@@ -672,7 +693,7 @@ function buildWorkout(k, stage, mode, dayIdx, where) {
           const e = EX[id], hold = e.bw && (repUnit(e.reps) !== 'reps' || /holds/.test(e.reps || ''));
           steps.push({ type: 'sets', ex: id, sets: id === 'neck' ? 2 : (D.back && stage === 1 ? 2 : P.sets), reps: e.reps || P.reps, rest: id === 'neck' || hold ? 45 : P.rest });
         });
-        steps.push({ type: 'flow', title: 'Mobility & balance finisher', moves: FINISHER, secs: 45, finisher: true });
+        steps.push({ type: 'flow', title: 'Mobility & balance finisher', moves: FINISHER, secs: 35, finisher: true });
         break;
       }
       case 'zone2':
@@ -1278,13 +1299,15 @@ function renderStep() {
       </details>
       <div class="rx" style="text-align:center">Set ${Math.min(W.setsDone + 1, x.sets)} of ${x.sets} · target ${esc(x.reps)}${/^[\d–\-\s]+$/.test(x.reps) ? ' reps' : ''}</div>
       ${e.bw ? '' : `<div class="wt"><button onclick="adjW(-5)">−5</button><div class="val" id="wval">${w ?? 0} <small>${esc(e.unit || 'lb')}</small></div><button onclick="adjW(5)">+5</button></div>`}
-      <div class="wt"><button onclick="adjR(-1)">−</button><div class="val" id="rval">${W.curR} <small>${u}</small></div><button onclick="adjR(1)">+</button></div>
+      ${W.st ? setTimerHtml(x) : `<div class="wt"><button onclick="adjR(-1)">−</button><div class="val" id="rval">${W.curR} <small>${u}</small></div><button onclick="adjR(1)">+</button></div>
+      ${u === 'sec' ? `<button class="btn primary" style="margin:4px 0 6px" onclick="startSetTimer()">▶ Start timer${sideOf(x.reps) ? ` · ${W.curR}s each ${sideOf(x.reps)}` : ` · ${W.curR}s`}</button>` : ''}`}
       <div class="oldlog">${last ? `Last time (${shortDate(last.day)}): ${esc(fmtSets(last.sets, x.ex))}${hint}` : e.bw ? 'Log what you actually did.' : (e.old && S.weights[x.ex] == null && W.stage <= 2 ? `Old log ${e.w} lb, starting ~80% to ease back in` : (w ? 'Starting weight from your notes. Adjust if it feels off.' : 'Pick a weight you could lift 3 more times.'))}</div>
       <div class="sets">${Array.from({ length: x.sets }, (_, i) => `<i class="${i < W.setsDone ? 'on' : ''}"></i>`).join('')}</div>
       ${done.length ? `<div class="sub">Logged: ${esc(fmtSets(done, x.ex))}</div>` : ''}
       <div class="spacer"></div>
-      <button class="btn go" onclick="setDone()">Log set ${Math.min(W.setsDone + 1, x.sets)}</button>
-      <button class="skip" onclick="nextStep()">Skip this exercise</button>`;
+      ${W.st ? '' : `<button class="btn go" onclick="setDone()">Log set ${Math.min(W.setsDone + 1, x.sets)}</button>
+      <button class="skip" onclick="nextStep()">Skip this exercise</button>`}`;
+    if (W.st) runSetTimer();
   } else if (x.type === 'timer') {
     if (!W.timer) W.timer = { total: x.minutes * 60, left: x.minutes * 60, running: false, endsAt: 0 };
     body = `<div class="eyebrow">Step ${W.i + 1} of ${W.steps.length}</div>
@@ -1312,6 +1335,7 @@ function renderStep() {
       <div class="exname" id="phase" style="text-align:center;margin-top:18px">${esc(ph.label)}</div>
       <div class="clock" id="clock">${fmt(W.timer.left)}</div><div class="sub" id="csub">${esc(ph.sub)}</div>
       <div class="sub">Move ${Math.min(W.timer.p + 1, W.timer.phases.length)} of ${W.timer.phases.length}</div>
+      ${MOVE_HOW[moveKey(ph.label)] ? `<details class="how" style="margin-top:14px"><summary>How to do it</summary><ol>${MOVE_HOW[moveKey(ph.label)].map(h => `<li>${esc(h)}</li>`).join('')}</ol></details>` : ''}
       <div class="spacer"></div>
       <button class="btn ${W.timer.running ? 'ghost' : 'primary'}" id="tbtn" onclick="toggleTimer()">${W.timer.running ? 'Pause' : 'Start'}</button>
       <button class="skip" onclick="skipPhase()">Next move</button>
@@ -1430,6 +1454,51 @@ function showRest(secs) {
   }, 250);
 }
 function endRest() { clearInterval(restTick); document.getElementById('rest').classList.remove('show'); if (W && W.restEndsAt) { W.restEndsAt = 0; persistW(); } }
+/* Timed sets (planks, side planks, wall sits, hangs): get-ready count, hold countdown, both sides when needed, then logs the set. */
+let stTick = null;
+const SIDE_NAMES = { side: ['Left side', 'Right side'], leg: ['Left leg', 'Right leg'], arm: ['Left arm', 'Right arm'] };
+function startSetTimer() {
+  const x = W.steps[W.i], target = W.curR ?? repNum(x.reps), side = sideOf(x.reps);
+  W.st = { target, side, n: 0, phase: 'ready', endsAt: Date.now() + 5000, got: [] };
+  beep(660, 60); renderStep();
+}
+function setTimerHtml(x) {
+  const T = W.st, names = T.side ? SIDE_NAMES[T.side] : null;
+  const label = T.phase === 'ready' ? (T.n === 0 ? 'Get ready' : 'Switch sides') : names ? names[T.n] : 'Hold';
+  const next = T.phase === 'ready' ? (names ? names[T.n] + ' next' : 'Hold for ' + T.target + 's') : names && T.n === 0 ? 'Then ' + names[1].toLowerCase() : 'Target ' + T.target + 's';
+  return `<div class="phase ${T.phase === 'ready' ? 'ease' : 'work'}" id="stlabel" style="margin-top:6px">${esc(label)}</div>
+    <div class="clock" id="stclock">${fmt((T.endsAt - Date.now()) / 1000)}</div><div class="sub" id="stsub">${esc(next)}</div>
+    <div class="spacer"></div>
+    <button class="btn go" onclick="stopSetTimer(true)">Stop &amp; log</button>
+    <button class="skip" onclick="stopSetTimer(false)">Cancel timer</button>`;
+}
+function runSetTimer() {
+  clearInterval(stTick);
+  stTick = setInterval(() => {
+    const T = W && W.st; if (!T) { clearInterval(stTick); return; }
+    const left = (T.endsAt - Date.now()) / 1000;
+    if (left > 0) {
+      const c = document.getElementById('stclock'); if (c) c.textContent = fmt(left);
+      if (T.phase === 'ready' && left <= 3 && Math.ceil(left) !== T.lastCue) { T.lastCue = Math.ceil(left); beep(600, 70); }
+      return;
+    }
+    if (T.phase === 'ready') { T.phase = 'work'; T.endsAt = Date.now() + T.target * 1000; T.startedAt = Date.now(); T.lastCue = null; beep(1200, 260); renderStep(); return; }
+    T.got.push(T.target);
+    if (T.side && T.n === 0) { T.n = 1; T.phase = 'ready'; T.endsAt = Date.now() + 5000; beep(1040, 300); renderStep(); return; }
+    beep(1040, 400); setTimeout(() => beep(1040, 400), 450); finishSetTimer();
+  }, 200);
+}
+function stopSetTimer(log) {
+  const T = W.st; clearInterval(stTick);
+  if (log && T) { if (T.phase === 'work') T.got.push(Math.max(0, Math.round((Date.now() - T.startedAt) / 1000))); finishSetTimer(); return; }
+  W.st = null; renderStep();
+}
+function finishSetTimer() {
+  const T = W.st; clearInterval(stTick); W.st = null;
+  if (!T || !T.got.length) { renderStep(); return; }
+  W.curR = Math.min(...T.got); // with two sides, log the shorter hold
+  setDone();
+}
 function toggleTimer() {
   const T = W.timer;
   if (T.running) { T.left = (T.endsAt - Date.now()) / 1000; T.running = false; clearInterval(tick); }
@@ -1465,7 +1534,7 @@ function nextStep() {
     if (T && T.started) { const total = T.total || (T.phases ? T.phases.reduce((a, p) => a + p.secs, 0) : 0); const left = T.running ? (T.endsAt - Date.now()) / 1000 : (T.left || 0); const doneSecs = T.phases ? T.phases.slice(0, T.p).reduce((a, p) => a + p.secs, 0) + (T.phases[T.p] ? T.phases[T.p].secs - left : 0) : total - left; min = Math.max(1, Math.round(doneSecs / 60)); }
     W.timed[W.i] = { name: cx.title, min };
   }
-  W.curR = null;
+  W.curR = null; W.st = null; clearInterval(stTick);
   W.completed++;
   W.i++; W.setsDone = 0; W.timer = null;
   if (!W.askedMore && (W.i >= W.steps.length || W.steps[W.i].finisher)) { W.askedMore = true; W.inMore = true; W.moreAt = W.i; renderStep(); return; }

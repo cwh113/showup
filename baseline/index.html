@@ -1210,15 +1210,16 @@ function catchUpList() {
 }
 // When it's logged the next morning, record each habit at its usual time (median of recent check-offs), not the time of the catch-up.
 const SEC_WIN = { morning: [hm('04:00'), hm('11:30')], midday: [hm('10:30'), hm('17:00')], evening: [hm('16:30'), hm('23:59')] };
-function usualTime(h) {
+function usualTime(h) { return usualInfo(h).min; }
+function usualInfo(h) {
   // 1. a time written in the habit's name: "Stop fluids, 7:00 pm", "In bed by 8:30"
   const tm = String(h.title).match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
-  if (tm) { let hh = +tm[1] % 12; if (/pm/i.test(tm[3] || '') || (!tm[3] && h.section !== 'morning')) hh += 12; return hh * 60 + +tm[2]; }
+  if (tm) { let hh = +tm[1] % 12; if (/pm/i.test(tm[3] || '') || (!tm[3] && h.section !== 'morning')) hh += 12; return { min: hh * 60 + +tm[2], src: 'name' }; }
   // 2. the median of recent check-offs made that same day, in that part of the day (ignores next-morning catch-ups)
   const [lo, hi] = SEC_WIN[h.section] || [0, 1440], ms = [];
   for (let i = 1; i <= 30; i++) { const dk = addDays(today(), -i), ts = rDay(dk)[h.id + '__ts']; if (!ts) continue; const d = new Date(ts), m = d.getHours() * 60 + d.getMinutes(); if (dkey(d) === dk && m >= lo && m <= hi) ms.push(m); }
-  if (ms.length >= 3) { ms.sort((a, b) => a - b); return ms[Math.floor(ms.length / 2)]; }
-  return { morning: hm('06:00'), midday: hm('12:00'), evening: hm('20:00') }[h.section] || hm('20:00');
+  if (ms.length >= 3) { ms.sort((a, b) => a - b); return { min: ms[Math.floor(ms.length / 2)], src: 'history', n: ms.length }; }
+  return { min: { morning: hm('06:00'), midday: hm('12:00'), evening: hm('20:00') }[h.section] || hm('20:00'), src: 'default' };
 }
 // Evening of day k, from Oura: "in bed" = the time you got into bed (the night Oura files under the next day);
 // other evening habits without a time in their name = 5 minutes before that. Returns minutes after midnight of k (can pass 24:00).
@@ -1274,6 +1275,28 @@ function rToggle(id) {
   });
   if (navigator.vibrate) navigator.vibrate(8);
   render();
+  if (k === today() && st !== 'skipped' && st !== 'done') offTimeCheck(x, k);
+}
+/* Checked off well away from the usual time (e.g. logging the morning stack at 3 pm)? Offer to log it at the usual time. */
+const OFF_TIME_MIN = 60;
+function offTimeCheck(x, k) {
+  const u = usualInfo(x); if (u.src === 'default') return; // no real "usual" yet
+  const n = new Date(), now = n.getHours() * 60 + n.getMinutes();
+  if (Math.abs(now - u.min) < OFF_TIME_MIN || u.min > now) return; // only when logged later than usual (the time hasn't happened yet otherwise)
+  const fmtM = m => clockFromNight(nightMin(m % 1440));
+  sheetId = x.id;
+  sheet(`<h3>Log it at the usual time?</h3><div class="small muted" style="margin-top:4px">${esc(x.title)}</div>
+    <div class="small" style="margin-top:12px">You checked this off at <b>${fmtM(now)}</b>. You ${u.src === 'name' ? 'planned it for' : 'usually do it around'} <b>${fmtM(u.min)}</b>.</div>
+    <div class="sb"><button class="sbtn ghost" onclick="closeSheet()">Keep ${fmtM(now)}</button><button class="sbtn solid" onclick="useUsualTime(${u.min})">Use ${fmtM(u.min)}</button></div>
+    <button class="sbtn ghost" style="width:100%;margin-top:10px" onclick="openTime('${x.id}')">Pick another time</button>`);
+}
+function useUsualTime(min) {
+  const id = sheetId, k = today(), d0 = parseKey(k); d0.setHours(0, min, 0, 0); const iso = d0.toISOString();
+  editRDay(k, d => {
+    const old = d[id + '__ts']; d[id + '__ts'] = iso;
+    const it = d[id + '__items']; if (it) Object.keys(it).forEach(i => { if (it[i] === old) it[i] = iso; });
+  });
+  closeSheet(); toast('Time updated'); render();
 }
 function quickToggle(id) { rDate = null; rToggle(id); }
 function rReset() { if (!confirm('Reset all habits for this day?')) return; const k = rDate || today(); S.rdays[k] = { t: Date.now() }; save(); render(); }
@@ -1626,7 +1649,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1797174163';
+const APP_VERSION = '1797174164';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
