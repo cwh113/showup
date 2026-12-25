@@ -1279,14 +1279,14 @@ function rToggle(id) {
 }
 /* Checked off well away from the usual time (e.g. logging the morning stack at 3 pm)? Offer to log it at the usual time. */
 const OFF_TIME_MIN = 60;
-function offTimeCheck(x, k) {
+function offTimeCheck(x, k, skipped) {
   const u = usualInfo(x); if (u.src === 'default') return; // no real "usual" yet
   const n = new Date(), now = n.getHours() * 60 + n.getMinutes();
   if (Math.abs(now - u.min) < OFF_TIME_MIN || u.min > now) return; // only when logged later than usual (the time hasn't happened yet otherwise)
   const fmtM = m => clockFromNight(nightMin(m % 1440));
   sheetId = x.id;
-  sheet(`<h3>Log it at the usual time?</h3><div class="small muted" style="margin-top:4px">${esc(x.title)}</div>
-    <div class="small" style="margin-top:12px">You checked this off at <b>${fmtM(now)}</b>. You ${u.src === 'name' ? 'planned it for' : 'usually do it around'} <b>${fmtM(u.min)}</b>.</div>
+  sheet(`<h3>${skipped ? 'Log the skip' : 'Log it'} at the usual time?</h3><div class="small muted" style="margin-top:4px">${esc(x.title)}</div>
+    <div class="small" style="margin-top:12px">You ${skipped ? 'marked this skipped' : 'checked this off'} at <b>${fmtM(now)}</b>. You ${u.src === 'name' ? 'planned it for' : 'usually do it around'} <b>${fmtM(u.min)}</b>.</div>
     <div class="sb"><button class="sbtn ghost" onclick="closeSheet()">Keep ${fmtM(now)}</button><button class="sbtn solid" onclick="useUsualTime(${u.min})">Use ${fmtM(u.min)}</button></div>
     <button class="sbtn ghost" style="width:100%;margin-top:10px" onclick="openTime('${x.id}')">Pick another time</button>`);
 }
@@ -1313,7 +1313,12 @@ function openSkip(id) {
     <div class="sb"><button class="sbtn ghost" onclick="closeSheet()">Cancel</button><button class="sbtn solid" onclick="confirmSkip()">Mark skipped</button></div>
     ${already ? '<button class="sbtn ghost" style="width:100%;margin-top:10px" onclick="unskip()">Remove skip</button>' : ''}`);
 }
-function confirmSkip() { const r = $('#skipr').value.trim(), id = sheetId; editRDay(rDate || today(), d => { d[id] = 'skipped'; d[id + '__ts'] = new Date().toISOString(); if (r) d[id + '__reason'] = r; else delete d[id + '__reason']; }); closeSheet(); render(); }
+function confirmSkip() {
+  const r = $('#skipr').value.trim(), id = sheetId, k = rDate || today(), x = rHabits().find(h => h.id === id);
+  editRDay(k, d => { d[id] = 'skipped'; d[id + '__ts'] = new Date().toISOString(); if (r) d[id + '__reason'] = r; else delete d[id + '__reason']; });
+  closeSheet(); render();
+  if (x && k === today()) setTimeout(() => offTimeCheck(x, k, true), 250); // after the skip sheet closes
+}
 function unskip() { const id = sheetId; editRDay(rDate || today(), d => { delete d[id]; delete d[id + '__reason']; delete d[id + '__ts']; }); closeSheet(); render(); }
 function openTime(id) {
   const k = rDate || today(), x = rHabits().find(h => h.id === id), cur = rDay(k)[id + '__ts'], d = cur ? new Date(cur) : new Date(); sheetId = id;
@@ -1649,7 +1654,7 @@ render();
 if (!ghToken() && !ouraToken()) tab = 'settings', render();
 refreshAll(false);
 // Pick up new versions of the app: when you come back to it, check version.json and reload if it changed.
-const APP_VERSION = '1797174164';
+const APP_VERSION = '1797174165';
 async function checkUpdate() {
   try { const r = await fetch('version.json', { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== APP_VERSION && sessionStorage.getItem('reloadedFor') !== j.v && !document.querySelector('#sheet.show')) { sessionStorage.setItem('reloadedFor', j.v); if (syncTimer) await pushState(); location.reload(); return true; } } catch (e) {}
   return false;
